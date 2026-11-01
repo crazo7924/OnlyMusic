@@ -16,7 +16,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -40,9 +39,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.crazo7924.onlymusic.MediaControllerManager
-import dev.crazo7924.onlymusic.core.ui.components.MediaListItemRow
 import dev.crazo7924.onlymusic.R
 import dev.crazo7924.onlymusic.core.toMediaListItem
+import dev.crazo7924.onlymusic.core.ui.components.MediaListItemRow
 import dev.crazo7924.onlymusic.features.player.PlaybackState
 import dev.crazo7924.onlymusic.features.player.PlayerUiState
 import dev.crazo7924.onlymusic.features.player.PlayerViewModel
@@ -214,13 +213,21 @@ private fun MiniPlayerTrailingActions(
         }
 
         IconButton(onClick = onPlayPauseClick) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = stringResource(
-                    if (isPlaying) commonR.string.pause_icon_description
-                    else commonR.string.play_icon_description
+            if (isPlaying) {
+                Icon(
+                    imageVector = Icons.Filled.Pause,
+                    contentDescription = stringResource(
+                        commonR.string.pause_icon_description
+                    )
                 )
-            )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(
+                        commonR.string.play_icon_description
+                    )
+                )
+            }
         }
     }
 }
@@ -254,6 +261,27 @@ private fun ExpandedPlayerSheet(
                     controller?.seekToDefaultPosition(index)
                     controller?.play()
                 },
+                onItemMoved = { fromIndex, toIndex ->
+                    val currentIndex = playerUiState.currentMediaItemIndex
+                    // Prevent moving the currently playing track or moving an item onto the current track's index
+                    if (fromIndex == currentIndex || toIndex == currentIndex) {
+                        Log.d(MainActivity.TAG, "Ignoring move involving current playing index $currentIndex")
+                    } else {
+                        Log.d(MainActivity.TAG, "Queue item moved: from $fromIndex to $toIndex")
+                        val controller = mediaControllerManager.getController()
+                        controller?.moveMediaItem(fromIndex, toIndex)
+                    }
+                },
+                onItemRemoved = { index ->
+                    Log.d(MainActivity.TAG, "Queue item removed: index $index")
+                    val controller = mediaControllerManager.getController()
+                    controller?.removeMediaItem(index)
+                },
+                onClearQueue = {
+                    Log.d(MainActivity.TAG, "Clear queue clicked")
+                    val controller = mediaControllerManager.getController()
+                    controller?.clearMediaItems()
+                },
                 onLoadMore = {
                     val controller = mediaControllerManager.getController()
                     controller?.sendCustomCommand(
@@ -281,7 +309,9 @@ private fun PlayerPage(
             val controller = mediaControllerManager.getController()
             val percentage = if (position > 0) {
                 controller?.duration?.let { position / it } ?: 0F
-            } else 0F
+            } else {
+                0F
+            }
             Log.d(MainActivity.TAG, "Perform seek to percentage: $percentage")
             val bundle = Bundle().apply {
                 putFloat(PlayerService.KEY_PERCENTAGE, percentage)
@@ -359,7 +389,8 @@ private fun MainSearchContent(
                     putString(PlayerService.KEY_URI, item.mediaUri)
                 }
                 mediaControllerManager.getController()?.sendCustomCommand(
-                    PlayerService.COMMAND_ENQUEUE_URI, bundle
+                    PlayerService.COMMAND_ENQUEUE_URI,
+                    bundle
                 )
             }
         },
@@ -370,7 +401,8 @@ private fun MainSearchContent(
                     putString(PlayerService.KEY_URI, item.mediaUri)
                 }
                 mediaControllerManager.getController()?.sendCustomCommand(
-                    PlayerService.COMMAND_ENQUEUE_NEXT_URI, bundle
+                    PlayerService.COMMAND_ENQUEUE_NEXT_URI,
+                    bundle
                 )
             }
         },
@@ -383,7 +415,8 @@ private fun MainSearchContent(
                 putString(PlayerService.KEY_URI, item.mediaUri)
             }
             mediaControllerManager.getController()?.sendCustomCommand(
-                PlayerService.COMMAND_ENQUEUE_RADIO, bundle
+                PlayerService.COMMAND_ENQUEUE_RADIO,
+                bundle
             )
         },
         onDeleteRecentQuery = { searchViewModel.deleteRecentQuery(it) }

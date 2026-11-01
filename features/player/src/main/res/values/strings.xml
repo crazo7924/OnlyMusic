@@ -9,4 +9,13 @@
     <string name="toggle_playback_icon_description">Toggle playback</string>
     <string name="go_next_icon_description">Skip to Next</string>
     <string name="collapse_playerui_icon_description">Collapse the player</string>
+    <string name="queue_title">Queue</string>
+    <string name="clear_queue">Clear queue</string>
+    <string name="remove_from_queue">Remove from queue</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="now_playing">Now Playing</string>
+    <string name="up_next">Up Next</string>
+    <string name="history">History</string>
+    <string name="empty_queue">Queue is empty</string>
 </resources>
