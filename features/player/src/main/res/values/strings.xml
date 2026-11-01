@@ -18,4 +18,7 @@
     <string name="up_next">Up Next</string>
     <string name="history">History</string>
     <string name="empty_queue">Queue is empty</string>
+    <string name="cancel_reorder">Cancel</string>
+    <string name="confirm_reorder">Done</string>
+    <string name="drag_handle_description">Reorder</string>
 </resources>

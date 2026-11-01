@@ -277,6 +277,31 @@ private fun ExpandedPlayerSheet(
                     val controller = mediaControllerManager.getController()
                     controller?.removeMediaItem(index)
                 },
+                onQueueReordered = { newQueue ->
+                    Log.d(MainActivity.TAG, "Queue reordered: committed ${newQueue.size} items")
+                    val controller = mediaControllerManager.getController()
+                    if (controller != null) {
+                        val currentQueue = playerUiState.queue.map { it.toMediaListItem() }.toMutableList()
+                        for (i in currentQueue.indices.reversed()) {
+                            val item = currentQueue[i]
+                            if (newQueue.none { it.id == item.id && it.mediaUri == item.mediaUri }) {
+                                controller.removeMediaItem(i)
+                                currentQueue.removeAt(i)
+                            }
+                        }
+                        for (targetIndex in newQueue.indices) {
+                            val targetItem = newQueue[targetIndex]
+                            val sourceIndex = currentQueue.indexOfFirst {
+                                it.id == targetItem.id && it.mediaUri == targetItem.mediaUri
+                            }
+                            if (sourceIndex != -1 && sourceIndex != targetIndex) {
+                                controller.moveMediaItem(sourceIndex, targetIndex)
+                                val item = currentQueue.removeAt(sourceIndex)
+                                currentQueue.add(targetIndex, item)
+                            }
+                        }
+                    }
+                },
                 onClearQueue = {
                     Log.d(MainActivity.TAG, "Clear queue clicked")
                     val controller = mediaControllerManager.getController()
