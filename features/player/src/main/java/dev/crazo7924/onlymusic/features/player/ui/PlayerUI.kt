@@ -140,11 +140,13 @@ fun PlayerUI(
                 val duration = (playerUiState.media?.mediaMetadata?.durationMs ?: 0L)
                     .toFloat()
                     .coerceAtLeast(1f)
-                val sliderState = remember(duration) {
-                    SliderState(
-                        value = playerUiState.position.toFloat(),
-                        valueRange = 0F..duration,
-                    )
+                val sliderState = key(duration) {
+                    rememberSliderState(
+                        value = playerUiState.position.toFloat().coerceIn(0f, duration),
+                        trackRange = 0f..duration,
+                        onValueChangeFinished = {
+                            onSeekTo(sliderState.value)
+                        }
                 }
 
                 LaunchedEffect(playerUiState.position, sliderState) {
@@ -223,12 +225,6 @@ fun PlayerUI(
 
                 Slider(
                     state = sliderState,
-                    onValueChange = { newValue ->
-                        sliderState.value = newValue
-                    },
-                    onValueChangeFinished = {
-                        onSeekTo(sliderState.value)
-                    },
                     modifier = Modifier.padding(16.dp),
                 )
 
