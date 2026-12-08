@@ -144,11 +144,12 @@ fun PlayerUI(
                 val sliderState = key(duration) {
                     rememberSliderState(
                         value = playerUiState.position.toFloat().coerceIn(0f, duration),
-                        trackRange = 0f..duration,
+                        trackRange = 0f..duration
+                    ).apply {
                         onValueChangeFinished = {
-                            onSeekTo(sliderState.value)
+                            onSeekTo(this.value)
                         }
-                    )
+                    }
                 }
 
                 LaunchedEffect(playerUiState.position, sliderState) {
