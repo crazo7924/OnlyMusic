@@ -228,7 +228,7 @@ fun PlayerUI(
                     onValueChange = { sliderState.value = it },
                     onValueChangeFinished = {
                         onSeekTo(sliderState.value)
-                    }
+                    },
                     modifier = Modifier.padding(16.dp),
                 )
 
