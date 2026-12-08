@@ -43,7 +43,7 @@ coreTesting = "2.2.0"
 
 [libraries]
 core-ktx = { module = "androidx.test:core-ktx", version.ref = "coreKtxVersion" }
-hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version = "2.60.1" }
+hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version = "2.61" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "composeUiTest" }
