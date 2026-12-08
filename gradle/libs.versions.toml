@@ -2,9 +2,9 @@
 coreKtxVersion = "1.7.0"
 mockk = "1.14.12"
 composeUiTest = "1.12.1"
-robolectric = "4.18"
+robolectric = "4.18.1"
 
-agp = "9.5.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 detekt = "2.0.0-alpha.7"
@@ -16,7 +16,7 @@ activityComposeKtx = "1.13.0"
 room = "2.8.5"
 
 # Compose
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 materialIconsExtended = "1.7.8"
 
 # Media
@@ -43,7 +43,7 @@ coreTesting = "2.2.0"
 
 [libraries]
 core-ktx = { module = "androidx.test:core-ktx", version.ref = "coreKtxVersion" }
-hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version = "2.60.1" }
+hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version = "2.61" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "composeUiTest" }

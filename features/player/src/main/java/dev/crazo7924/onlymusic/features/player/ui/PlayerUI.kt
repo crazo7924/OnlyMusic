@@ -32,12 +32,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,16 +139,14 @@ fun PlayerUI(
                     .padding(16.dp)
                     .align(Alignment.BottomCenter)
             ) {
-                val duration = (playerUiState.media?.mediaMetadata?.durationMs ?: 0L).toFloat().coerceAtLeast(1f)
-                val sliderState = remember(duration) {
-                    SliderState(
-                        value = playerUiState.position.toFloat(),
-                        valueRange = 0F..duration
-                    ).apply {
-                        onValueChangeFinished = {
-                            onSeekTo(value)
-                        }
-                    }
+                val duration = (playerUiState.media?.mediaMetadata?.durationMs ?: 0L)
+                    .toFloat()
+                    .coerceAtLeast(1f)
+                val sliderState = key(duration) {
+                    rememberSliderState(
+                        value = playerUiState.position.toFloat().coerceIn(0f, duration),
+                        trackRange = 0f..duration
+                    )
                 }
 
                 LaunchedEffect(playerUiState.position, sliderState) {
@@ -224,8 +224,12 @@ fun PlayerUI(
                 }
 
                 Slider(
+                    state = sliderState,
+                    onValueChange = { sliderState.value = it },
+                    onValueChangeFinished = {
+                        onSeekTo(sliderState.value)
+                    },
                     modifier = Modifier.padding(16.dp),
-                    state = sliderState
                 )
 
                 Box(
@@ -275,3 +279,4 @@ private fun PlayerPreview() {
         onRadioIconClicked = {}
     )
 }
+
