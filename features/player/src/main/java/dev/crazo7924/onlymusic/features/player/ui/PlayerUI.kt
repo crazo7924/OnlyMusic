@@ -146,11 +146,7 @@ fun PlayerUI(
                     rememberSliderState(
                         value = playerUiState.position.toFloat().coerceIn(0f, duration),
                         trackRange = 0f..duration
-                    ).apply {
-                        onValueChangeFinished = {
-                            onSeekTo(this.value)
-                        }
-                    }
+                    )
                 }
 
                 LaunchedEffect(playerUiState.position, sliderState) {
@@ -230,6 +226,9 @@ fun PlayerUI(
                 Slider(
                     state = sliderState,
                     onValueChange = { sliderState.value = it },
+                    onValueChangeFinished = {
+                        onSeekTo(sliderState.value)
+                    }
                     modifier = Modifier.padding(16.dp),
                 )
 
