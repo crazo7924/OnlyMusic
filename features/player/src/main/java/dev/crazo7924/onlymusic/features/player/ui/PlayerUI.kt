@@ -137,16 +137,14 @@ fun PlayerUI(
                     .padding(16.dp)
                     .align(Alignment.BottomCenter)
             ) {
-                val duration = (playerUiState.media?.mediaMetadata?.durationMs ?: 0L).toFloat().coerceAtLeast(1f)
+                val duration = (playerUiState.media?.mediaMetadata?.durationMs ?: 0L)
+                    .toFloat()
+                    .coerceAtLeast(1f)
                 val sliderState = remember(duration) {
                     SliderState(
                         value = playerUiState.position.toFloat(),
-                        valueRange = 0F..duration
-                    ).apply {
-                        onValueChangeFinished = {
-                            onSeekTo(value)
-                        }
-                    }
+                        valueRange = 0F..duration,
+                    )
                 }
 
                 LaunchedEffect(playerUiState.position, sliderState) {
@@ -224,8 +222,14 @@ fun PlayerUI(
                 }
 
                 Slider(
+                    state = sliderState,
+                    onValueChange = { newValue ->
+                        sliderState.value = newValue
+                    },
+                    onValueChangeFinished = {
+                        onSeekTo(sliderState.value)
+                    },
                     modifier = Modifier.padding(16.dp),
-                    state = sliderState
                 )
 
                 Box(
@@ -275,3 +279,4 @@ private fun PlayerPreview() {
         onRadioIconClicked = {}
     )
 }
+
