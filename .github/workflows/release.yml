@@ -11,6 +11,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_FILE: ${{ runner.temp }}/release.jks
     steps:
       - uses: actions/checkout@v7
       - name: Set up JDK 21
@@ -22,8 +24,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
+      - name: Decode Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing required signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
       - name: Build Release APK
-        run: ./gradlew assembleDebug
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+      - name: Cleanup Keystore
+        if: always()
+        run: rm -f "$KEYSTORE_FILE"
       - name: Prepare APK Info
         id: apk_info
         run: |
@@ -36,14 +56,17 @@ jobs:
           fi
 
           PACKAGE_NAME=$(grep -oP "applicationId\s*=\s*['\"]?\K[^'\"]*" app/build.gradle.kts || echo "dev.crazo7924.onlymusic")
-          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
-          if [ ! -z "$APK_PATH" ]; then
-            NEW_NAME="${PACKAGE_NAME}_${VERSION}.apk"
-            cp "$APK_PATH" "$NEW_NAME"
-            echo "apk_path=$NEW_NAME" >> $GITHUB_OUTPUT
-            echo "apk_name=$NEW_NAME" >> $GITHUB_OUTPUT
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" ! -name "*-unsigned.apk" | head -1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No signed release APK found in app/build/outputs/apk/release."
+            exit 1
           fi
-      - name: Upload APK for manual build 
+
+          NEW_NAME="${PACKAGE_NAME}_${VERSION}.apk"
+          cp "$APK_PATH" "$NEW_NAME"
+          echo "apk_path=$NEW_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$NEW_NAME" >> "$GITHUB_OUTPUT"
+      - name: Upload APK for manual build
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
