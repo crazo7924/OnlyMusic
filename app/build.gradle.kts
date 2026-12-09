@@ -43,8 +43,8 @@ android {
     defaultConfig {
         applicationId = "dev.crazo7924.onlymusic"
         minSdk = 26
-        versionCode = 17
-        versionName = "0.8.5"
+        versionCode = 20
+        versionName = "0.9.0"
 
         testInstrumentationRunner = "dev.crazo7924.onlymusic.HiltTestRunner"
     }
