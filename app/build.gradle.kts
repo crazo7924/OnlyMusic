@@ -5,8 +5,7 @@
 
 @file:Suppress("AvoidDuplicateDependencies")
 
-import java.io.FileInputStream
-import java.util.Properties
+import com.android.build.api.dsl.ApkSigningConfig
 
 plugins {
     alias(libs.plugins.android.application)
@@ -23,62 +22,15 @@ val gitShortCommitId = providers.exec {
     output.trim().ifBlank { "unknown" }
 }
 
-val keystorePropertiesFile = rootProject.file("keystore.properties").takeIf { it.exists() }
-    ?: project.file("keystore.properties").takeIf { it.exists() }
+val debugSigning = resolveSigningConfig("debug")
+val releaseSigning = resolveSigningConfig("release")
 
-val keystoreProperties = Properties().apply {
-    keystorePropertiesFile?.let { file ->
-        FileInputStream(file).use { load(it) }
-    }
+fun ApkSigningConfig.applySigning(values: SigningConfig) {
+    storeFile = values.storeFile
+    storePassword = values.storePassword
+    keyAlias = values.keyAlias
+    keyPassword = values.keyPassword
 }
-
-fun getSigningProperty(propKey: String, vararg envKeys: String): String? {
-    val propValue = keystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
-        ?: (project.findProperty(propKey) as? String)?.takeIf { it.isNotBlank() }
-
-    return propValue ?: envKeys.firstNotNullOfOrNull { envKey ->
-        System.getenv(envKey)?.takeIf { it.isNotBlank() }
-    }
-}
-
-val storeFilePath = getSigningProperty(
-    "storeFile",
-    "KEYSTORE_FILE",
-    "RELEASE_KEYSTORE_FILE",
-    "STORE_FILE"
-)
-val storePassword = getSigningProperty(
-    "storePassword",
-    "KEYSTORE_PASSWORD",
-    "RELEASE_KEYSTORE_PASSWORD",
-    "STORE_PASSWORD"
-)
-val keyAlias = getSigningProperty(
-    "keyAlias",
-    "KEY_ALIAS",
-    "RELEASE_KEY_ALIAS",
-    "KEYSTORE_ALIAS"
-)
-val keyPassword = getSigningProperty(
-    "keyPassword",
-    "KEY_PASSWORD",
-    "RELEASE_KEY_PASSWORD"
-) ?: storePassword
-
-val resolvedStoreFile = storeFilePath?.let { path ->
-    val f = file(path)
-    when {
-        f.isAbsolute -> f
-        f.exists() -> f
-        else -> rootProject.file(path)
-    }
-}
-
-val isReleaseSigningConfigured = resolvedStoreFile != null &&
-    resolvedStoreFile.exists() &&
-    !storePassword.isNullOrBlank() &&
-    !keyAlias.isNullOrBlank() &&
-    !keyPassword.isNullOrBlank()
 
 android {
     namespace = "dev.crazo7924.onlymusic"
@@ -97,24 +49,23 @@ android {
         testInstrumentationRunner = "dev.crazo7924.onlymusic.HiltTestRunner"
     }
 
-    if (!storeFilePath.isNullOrBlank() && resolvedStoreFile?.exists() != true) {
-        logger.warn("Keystore file not found at: ${resolvedStoreFile?.absolutePath ?: storeFilePath}")
-    }
-
     signingConfigs {
-        create("release") {
-            if (isReleaseSigningConfigured) {
-                storeFile = resolvedStoreFile
-                this.storePassword = storePassword
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
+        if (debugSigning.isConfigured) {
+            getByName("debug") {
+                applySigning(debugSigning)
             }
+        }
+        create("release") {
+            applySigning(releaseSigning)
         }
     }
 
     buildTypes {
         debug {
             versionNameSuffix = "-debug-${gitShortCommitId.get()}"
+            if (debugSigning.isConfigured) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
         release {
             versionNameSuffix = "-release-${gitShortCommitId.get()}"
@@ -123,7 +74,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (isReleaseSigningConfigured) {
+            if (releaseSigning.isConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
