@@ -7,7 +7,9 @@ package dev.crazo7924.onlymusic
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import dev.crazo7924.onlymusic.features.player.PlayerUiState
 import dev.crazo7924.onlymusic.features.player.PlayerViewModel
 import dev.crazo7924.onlymusic.features.search.SearchUiState
@@ -43,5 +45,34 @@ class MainScreenTest {
 
         // Verify Search UI is displayed by checking for its placeholder text
         composeTestRule.onNodeWithText("Recently played").assertIsDisplayed()
+    }
+
+    @Test
+    fun bottomSheet_expandsAndStaysCollapsed() {
+        val mediaControllerManager: MediaControllerManager = mockk(relaxed = true)
+        val playerViewModel: PlayerViewModel = mockk(relaxed = true)
+        val searchViewModel: SearchViewModel = mockk(relaxed = true)
+
+        every { playerViewModel.uiState } returns MutableStateFlow(PlayerUiState())
+        every { searchViewModel.uiState } returns MutableStateFlow(SearchUiState())
+
+        composeTestRule.setContent {
+            MainScreen(
+                playerViewModel = playerViewModel,
+                searchViewModel = searchViewModel,
+                mediaControllerManager = mediaControllerManager
+            )
+        }
+
+        composeTestRule.onNodeWithText("Nothing is playing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Nothing is playing").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithContentDescription("Collapse the player").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Collapse the player").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Nothing is playing").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Collapse the player").assertDoesNotExist()
     }
 }

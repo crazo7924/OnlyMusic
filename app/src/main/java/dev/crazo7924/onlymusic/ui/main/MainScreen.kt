@@ -7,15 +7,12 @@ package dev.crazo7924.onlymusic.ui.main
 
 import android.os.Bundle
 import android.util.Log
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -27,16 +24,22 @@ import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.crazo7924.onlymusic.MediaControllerManager
 import dev.crazo7924.onlymusic.R
@@ -55,6 +58,11 @@ import kotlinx.coroutines.launch
 import org.schabi.newpipe.extractor.InfoItem
 import dev.crazo7924.onlymusic.core.R as commonR
 
+private val SHEET_PEEK_HEIGHT = 80.dp
+private const val MINI_FADE_END = 0.45f
+private const val EXPANDED_FADE_START = 0.15f
+private const val EXPANDED_FADE_RANGE = 0.7f
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionNaming")
 @Composable
@@ -67,23 +75,24 @@ fun MainScreen(
     val searchUiState by searchViewModel.uiState.collectAsState()
 
     val scaffoldState = rememberBottomSheetScaffoldState(
-        bottomSheetState = rememberStandardBottomSheetState(
-            initialValue = SheetValue.PartiallyExpanded
+        bottomSheetState = rememberBottomSheetState(
+            initialValue = SheetValue.PartiallyExpanded,
+            enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded),
         )
     )
 
-    val isExpanded = scaffoldState.bottomSheetState.targetValue == SheetValue.Expanded
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 2 })
 
     BottomSheetScaffold(
-        sheetPeekHeight = 80.dp,
+        sheetPeekHeight = SHEET_PEEK_HEIGHT,
         scaffoldState = scaffoldState,
         sheetShape = RectangleShape,
         sheetDragHandle = null,
         sheetContent = {
             SheetContent(
-                isExpanded = isExpanded,
+                sheetState = scaffoldState.bottomSheetState,
+                peekHeight = SHEET_PEEK_HEIGHT,
                 playerUiState = playerUiState,
                 mediaControllerManager = mediaControllerManager,
                 pagerState = pagerState,
@@ -106,10 +115,12 @@ fun MainScreen(
     }
 }
 
-@Suppress("FunctionNaming")
+@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("FunctionNaming", "LongMethod")
 @Composable
 private fun SheetContent(
-    isExpanded: Boolean,
+    sheetState: SheetState,
+    peekHeight: Dp,
     playerUiState: PlayerUiState,
     mediaControllerManager: MediaControllerManager,
     pagerState: PagerState,
@@ -117,42 +128,69 @@ private fun SheetContent(
     onCollapse: () -> Unit,
     onQueueClick: () -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = !isExpanded,
-        enter = slideInVertically(
-            animationSpec = tween(durationMillis = 400),
-            initialOffsetY = { it }
-        ) + fadeIn(animationSpec = tween(durationMillis = 400)),
-        exit = slideOutVertically(
-            animationSpec = tween(durationMillis = 400),
-            targetOffsetY = { it }
-        ) + fadeOut(animationSpec = tween(durationMillis = 400))
-    ) {
-        MiniPlayerBar(
-            playerUiState = playerUiState,
-            onExpand = onExpand,
-            onQueueClick = onQueueClick,
-            onPlayPauseClick = { togglePlayback(mediaControllerManager, playerUiState) }
-        )
-    }
+    val peekHeightPx = with(LocalDensity.current) { peekHeight.toPx() }
 
-    AnimatedVisibility(
-        visible = isExpanded,
-        enter = slideInVertically(
-            animationSpec = tween(durationMillis = 400),
-            initialOffsetY = { -it }
-        ) + fadeIn(animationSpec = tween(durationMillis = 400)),
-        exit = slideOutVertically(
-            animationSpec = tween(durationMillis = 400),
-            targetOffsetY = { -it }
-        ) + fadeOut(animationSpec = tween(durationMillis = 400))
-    ) {
-        ExpandedPlayerSheet(
-            playerUiState = playerUiState,
-            mediaControllerManager = mediaControllerManager,
-            pagerState = pagerState,
-            onCollapse = onCollapse
-        )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val collapsedOffset = (constraints.maxHeight - peekHeightPx).coerceAtLeast(1f)
+
+        val expansionProgress: () -> Float = {
+            val rawOffset = try {
+                sheetState.requireOffset()
+            } catch (_: IllegalStateException) {
+                if (sheetState.currentValue == SheetValue.Expanded) 0f else collapsedOffset
+            }
+            if (rawOffset.isNaN()) {
+                if (sheetState.currentValue == SheetValue.Expanded) 1f else 0f
+            } else {
+                ((collapsedOffset - rawOffset) / collapsedOffset).coerceIn(0f, 1f)
+            }
+        }
+
+        val showMini by remember(sheetState, collapsedOffset) {
+            derivedStateOf {
+                expansionProgress() < MINI_FADE_END ||
+                    sheetState.targetValue == SheetValue.PartiallyExpanded
+            }
+        }
+        val showExpanded by remember(sheetState, collapsedOffset) {
+            derivedStateOf {
+                expansionProgress() > EXPANDED_FADE_START ||
+                    sheetState.targetValue == SheetValue.Expanded
+            }
+        }
+
+        if (showMini) {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    alpha = (1f - expansionProgress() / MINI_FADE_END).coerceIn(0f, 1f)
+                }
+            ) {
+                MiniPlayerBar(
+                    playerUiState = playerUiState,
+                    onExpand = onExpand,
+                    onQueueClick = onQueueClick,
+                    onPlayPauseClick = { togglePlayback(mediaControllerManager, playerUiState) }
+                )
+            }
+        }
+
+        if (showExpanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = ((expansionProgress() - EXPANDED_FADE_START) / EXPANDED_FADE_RANGE)
+                            .coerceIn(0f, 1f)
+                    }
+            ) {
+                ExpandedPlayerSheet(
+                    playerUiState = playerUiState,
+                    mediaControllerManager = mediaControllerManager,
+                    pagerState = pagerState,
+                    onCollapse = onCollapse
+                )
+            }
+        }
     }
 }
 
