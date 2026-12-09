@@ -98,17 +98,15 @@ fun SearchUI(
                 )
             ) {
                 repeat(times = 8) {
-                    ListItem(
-                        headlineContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(72.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .shimmerLoading()
-                            )
-                        }
-                    )
+                    ListItem {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(72.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .shimmerLoading()
+                        )
+                    }
                 }
             }
 
