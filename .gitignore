@@ -16,3 +16,8 @@
 local.properties
 /app/debug/
 /app/release/
+
+# Keystore & signing
+keystore.properties
+*.jks
+*.keystore
