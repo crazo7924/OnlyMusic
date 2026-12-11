@@ -23,7 +23,7 @@ materialIconsExtended = "1.7.8"
 media3 = "1.11.1"
 
 # Dependency Injection
-hilt = "2.60.1"
+hilt = "2.61"
 
 # Data & Networking
 coil = "3.6.3"
