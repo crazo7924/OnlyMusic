@@ -1,6 +1,6 @@
 [versions]
 coreKtxVersion = "1.7.0"
-mockk = "1.14.12"
+mockk = "1.14.13"
 composeUiTest = "1.12.1"
 robolectric = "4.18.1"
 
