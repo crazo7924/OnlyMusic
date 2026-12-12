@@ -11,8 +11,6 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      KEYSTORE_FILE: ${{ runner.temp }}/release.jks
     steps:
       - uses: actions/checkout@v7
       - name: Set up JDK 21
@@ -26,6 +24,7 @@ jobs:
           cache-read-only: false
       - name: Decode Keystore
         env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -37,13 +36,14 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
       - name: Build Release APK
         env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease
       - name: Cleanup Keystore
         if: always()
-        run: rm -f "$KEYSTORE_FILE"
+        run: rm -f "$RUNNER_TEMP/release.jks"
       - name: Prepare APK Info
         id: apk_info
         run: |
