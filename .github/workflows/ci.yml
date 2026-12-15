@@ -9,7 +9,11 @@ on:
       - data/**
       - features/**
       - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - buildSrc/**
       - gradle/**
+      - .github/workflows/ci.yml
 
   push:
     branches: [ main ]
@@ -19,7 +23,11 @@ on:
       - data/**
       - features/**
       - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - buildSrc/**
       - gradle/**
+      - .github/workflows/ci.yml
 
   workflow_dispatch:
 
@@ -38,6 +46,71 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed Gradle modules
+        id: changed-modules
+        shell: bash
+        run: |
+          declare -a tasks=()
+
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags origin "${{ github.base_ref }}" --depth=1
+            changed_files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            before="${{ github.event.before }}"
+            if [[ "$before" =~ ^0+$ ]]; then
+              changed_files="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+            else
+              changed_files="$(git diff --name-only "$before" HEAD)"
+            fi
+          else
+            changed_files="$(git ls-files)"
+          fi
+
+          global_change=false
+          while IFS= read -r file; do
+            [[ -z "$file" ]] && continue
+
+            case "$file" in
+              build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|buildSrc/*|.github/*)
+                global_change=true
+                ;;
+              app/*)
+                tasks+=(":app:testDebugUnitTest")
+                ;;
+              core/*)
+                tasks+=(":core:testDebugUnitTest")
+                ;;
+              data/*)
+                tasks+=(":data:testDebugUnitTest")
+                ;;
+              features/player/*)
+                tasks+=(":features:player:testDebugUnitTest")
+                ;;
+              features/search/*)
+                tasks+=(":features:search:testDebugUnitTest")
+                ;;
+            esac
+          done <<< "$changed_files"
+
+          if [[ "$global_change" == true ]]; then
+            tasks=(
+              ":app:testDebugUnitTest"
+              ":core:testDebugUnitTest"
+              ":data:testDebugUnitTest"
+              ":features:player:testDebugUnitTest"
+              ":features:search:testDebugUnitTest"
+            )
+          fi
+
+          if [[ ${#tasks[@]} -eq 0 ]]; then
+            echo "tasks=" >> "$GITHUB_OUTPUT"
+          else
+            unique_tasks="$(printf '%s\n' "${tasks[@]}" | sort -u | tr '\n' ' ')"
+            echo "tasks=$unique_tasks" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -52,4 +125,5 @@ jobs:
         run: ./gradlew detekt --continue
 
       - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest --continue
+        if: steps.changed-modules.outputs.tasks != ''
+        run: ./gradlew ${{ steps.changed-modules.outputs.tasks }} --continue
