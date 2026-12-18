@@ -4,30 +4,12 @@ on:
   pull_request:
     branches: [ main ]
     paths:
-      - app/**
-      - core/**
-      - data/**
-      - features/**
-      - build.gradle.kts
-      - settings.gradle.kts
-      - gradle.properties
-      - buildSrc/**
-      - gradle/**
-      - .github/workflows/ci.yml
+      - '**'
 
   push:
     branches: [ main ]
     paths:
-      - app/**
-      - core/**
-      - data/**
-      - features/**
-      - build.gradle.kts
-      - settings.gradle.kts
-      - gradle.properties
-      - buildSrc/**
-      - gradle/**
-      - .github/workflows/ci.yml
+      - '**'
 
   workflow_dispatch:
 
@@ -53,7 +35,12 @@ jobs:
         id: changed-modules
         shell: bash
         run: |
-          declare -a tasks=()
+          run_core=false
+          run_data=false
+          run_player=false
+          run_search=false
+          run_app=false
+          global_change=false
 
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             git fetch --no-tags origin "${{ github.base_ref }}" --depth=1
@@ -61,7 +48,7 @@ jobs:
           elif [[ "${{ github.event_name }}" == "push" ]]; then
             before="${{ github.event.before }}"
             if [[ "$before" =~ ^0+$ ]]; then
-              changed_files="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+              changed_files="$(git diff-tree --no-commit-id --name-only -r --root HEAD)"
             else
               changed_files="$(git diff --name-only "$before" HEAD)"
             fi
@@ -69,48 +56,64 @@ jobs:
             changed_files="$(git ls-files)"
           fi
 
-          global_change=false
           while IFS= read -r file; do
             [[ -z "$file" ]] && continue
 
             case "$file" in
-              build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|buildSrc/*|.github/*)
-                global_change=true
-                ;;
               app/*)
-                tasks+=(":app:testDebugUnitTest")
+                run_app=true
                 ;;
               core/*)
-                tasks+=(":core:testDebugUnitTest")
+                run_core=true
                 ;;
               data/*)
-                tasks+=(":data:testDebugUnitTest")
+                run_data=true
                 ;;
               features/player/*)
-                tasks+=(":features:player:testDebugUnitTest")
+                run_player=true
                 ;;
               features/search/*)
-                tasks+=(":features:search:testDebugUnitTest")
+                run_search=true
+                ;;
+              *.md|*.MD|*.markdown|docs/*)
+                ;;
+              build.gradle.kts|settings.gradle.kts|gradle.properties|gradlew|gradlew.bat|detekt.yml|gradle/*|buildSrc/*|.github/*)
+                global_change=true
+                ;;
+              *)
+                global_change=true
                 ;;
             esac
           done <<< "$changed_files"
 
           if [[ "$global_change" == true ]]; then
-            tasks=(
-              ":app:testDebugUnitTest"
-              ":core:testDebugUnitTest"
-              ":data:testDebugUnitTest"
-              ":features:player:testDebugUnitTest"
-              ":features:search:testDebugUnitTest"
-            )
+            run_core=true
+            run_data=true
+            run_player=true
+            run_search=true
+            run_app=true
           fi
 
-          if [[ ${#tasks[@]} -eq 0 ]]; then
-            echo "tasks=" >> "$GITHUB_OUTPUT"
-          else
-            unique_tasks="$(printf '%s\n' "${tasks[@]}" | sort -u | tr '\n' ' ')"
-            echo "tasks=$unique_tasks" >> "$GITHUB_OUTPUT"
+          if [[ "$run_core" == true ]]; then
+            run_data=true
+            run_player=true
+            run_search=true
+            run_app=true
           fi
+          if [[ "$run_data" == true ]]; then
+            run_player=true
+            run_search=true
+            run_app=true
+          fi
+          if [[ "$run_player" == true || "$run_search" == true ]]; then
+            run_app=true
+          fi
+
+          echo "core=$run_core" >> "$GITHUB_OUTPUT"
+          echo "data=$run_data" >> "$GITHUB_OUTPUT"
+          echo "player=$run_player" >> "$GITHUB_OUTPUT"
+          echo "search=$run_search" >> "$GITHUB_OUTPUT"
+          echo "app=$run_app" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -124,6 +127,22 @@ jobs:
       - name: Run Detekt Static Analysis
         run: ./gradlew detekt --continue
 
-      - name: Run Unit Tests
-        if: steps.changed-modules.outputs.tasks != ''
-        run: ./gradlew ${{ steps.changed-modules.outputs.tasks }} --continue
+      - name: Test core
+        if: steps.changed-modules.outputs.core == 'true'
+        run: ./gradlew :core:testDebugUnitTest --continue
+
+      - name: Test data
+        if: steps.changed-modules.outputs.data == 'true'
+        run: ./gradlew :data:testDebugUnitTest --continue
+
+      - name: Test player feature
+        if: steps.changed-modules.outputs.player == 'true'
+        run: ./gradlew :features:player:testDebugUnitTest --continue
+
+      - name: Test search feature
+        if: steps.changed-modules.outputs.search == 'true'
+        run: ./gradlew :features:search:testDebugUnitTest --continue
+
+      - name: Test app
+        if: steps.changed-modules.outputs.app == 'true'
+        run: ./gradlew :app:testDebugUnitTest --continue
