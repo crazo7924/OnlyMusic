@@ -26,7 +26,7 @@ media3 = "1.11.1"
 hilt = "2.61"
 
 # Data & Networking
-coil = "3.6.3"
+coil = "3.7.0"
 newpipeExtractor = "v0.26.4"
 
 # Tooling
