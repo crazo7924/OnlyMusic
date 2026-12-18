@@ -43,7 +43,7 @@ jobs:
           global_change=false
 
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags origin "${{ github.base_ref }}" --depth=1
+            git fetch --no-tags origin "${{ github.base_ref }}"
             changed_files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
           elif [[ "${{ github.event_name }}" == "push" ]]; then
             before="${{ github.event.before }}"
