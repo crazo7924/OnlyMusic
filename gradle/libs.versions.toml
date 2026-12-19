@@ -5,9 +5,9 @@ composeUiTest = "1.12.1"
 robolectric = "4.18.1"
 
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.15"
-detekt = "2.0.0-alpha.7"
+detekt = "2.0.0-alpha.8"
 
 # AndroidX
 coreKtx = "1.19.1"
@@ -26,7 +26,7 @@ media3 = "1.11.1"
 hilt = "2.61"
 
 # Data & Networking
-coil = "3.6.3"
+coil = "3.7.0"
 newpipeExtractor = "v0.26.4"
 
 # Tooling
@@ -93,6 +93,7 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 # Dependency Injection
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
+kotlin-metadataJvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 
 # Testing - Unit
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
