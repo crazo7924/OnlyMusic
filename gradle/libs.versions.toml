@@ -10,7 +10,7 @@ ksp = "2.3.15"
 detekt = "2.0.0-alpha.8"
 
 # AndroidX
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 lifecycle = "2.11.0"
 activityComposeKtx = "1.13.0"
 room = "2.8.5"
