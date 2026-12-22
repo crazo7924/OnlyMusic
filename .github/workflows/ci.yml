@@ -204,3 +204,24 @@ jobs:
       - name: Test app
         if: needs.detect-changes.outputs.app == 'true'
         run: ./gradlew :app:testDebugUnitTest --continue
+
+  ci-summary:
+    if: always()
+    needs: [detect-changes, detekt, build-test-lint]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report job results
+        env:
+          DETECT_CHANGES_RESULT: ${{ needs.detect-changes.result }}
+          DETEKT_RESULT: ${{ needs.detekt.result }}
+          BUILD_TEST_LINT_RESULT: ${{ needs.build-test-lint.result }}
+        run: |
+          {
+            echo "## CI job results"
+            echo
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            echo "| Detect changes | ${DETECT_CHANGES_RESULT} |"
+            echo "| Detekt | ${DETEKT_RESULT} |"
+            echo "| Build, test, and lint | ${BUILD_TEST_LINT_RESULT} |"
+          } >> "$GITHUB_STEP_SUMMARY"
