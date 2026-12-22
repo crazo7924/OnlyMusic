@@ -127,14 +127,15 @@ jobs:
             any_module=true
           fi
 
-          echo "core=$run_core" >> "$GITHUB_OUTPUT"
-          echo "data=$run_data" >> "$GITHUB_OUTPUT"
-          echo "player=$run_player" >> "$GITHUB_OUTPUT"
-          echo "search=$run_search" >> "$GITHUB_OUTPUT"
-          echo "app=$run_app" >> "$GITHUB_OUTPUT"
-          echo "any_module=$any_module" >> "$GITHUB_OUTPUT"
-          echo "workflow_files=$workflow_files" >> "$GITHUB_OUTPUT"
-
+          {
+            echo "core=$run_core"
+            echo "data=$run_data"
+            echo "player=$run_player"
+            echo "search=$run_search"
+            echo "app=$run_app"
+            echo "any_module=$any_module"
+            echo "workflow_files=$workflow_files"
+          } >> "$GITHUB_OUTPUT"
   detekt:
     needs: detect-changes
     if: needs.detect-changes.outputs.any_module == 'true'
