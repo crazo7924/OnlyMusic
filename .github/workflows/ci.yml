@@ -10,6 +10,14 @@ on:
       - 'features/player/**'
       - 'features/search/**'
       - '.github/workflows/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'detekt.yml'
+      - 'gradle/**'
+      - 'buildSrc/**'
 
   workflow_dispatch:
 
@@ -19,9 +27,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read
-  checks: write
-  security-events: write
 
 jobs:
   detect-changes:
@@ -43,6 +48,10 @@ jobs:
       - name: Detect changed files
         id: changed-modules
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_BEFORE: ${{ github.event.before }}
         run: |
           run_core=false
           run_data=false
@@ -52,11 +61,11 @@ jobs:
           workflow_files=false
           global_change=false
 
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags origin "${{ github.base_ref }}"
-            changed_files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
-          elif [[ "${{ github.event_name }}" == "push" ]]; then
-            before="${{ github.event.before }}"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            git fetch --no-tags origin "$BASE_REF"
+            changed_files="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            before="$EVENT_BEFORE"
             if [[ "$before" =~ ^0+$ ]]; then
               changed_files="$(git diff-tree --no-commit-id --name-only -r --root HEAD)"
             else
@@ -128,14 +137,15 @@ jobs:
           fi
 
           {
-            echo "core=$run_core"
-            echo "data=$run_data"
-            echo "player=$run_player"
-            echo "search=$run_search"
-            echo "app=$run_app"
-            echo "any_module=$any_module"
-            echo "workflow_files=$workflow_files"
+            printf 'core=%s\n' "$run_core"
+            printf 'data=%s\n' "$run_data"
+            printf 'player=%s\n' "$run_player"
+            printf 'search=%s\n' "$run_search"
+            printf 'app=%s\n' "$run_app"
+            printf 'any_module=%s\n' "$any_module"
+            printf 'workflow_files=%s\n' "$workflow_files"
           } >> "$GITHUB_OUTPUT"
+
   detekt:
     needs: detect-changes
     if: needs.detect-changes.outputs.any_module == 'true'
@@ -143,8 +153,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -162,6 +170,9 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.any_module == 'true' || needs.detect-changes.outputs.workflow_files == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
