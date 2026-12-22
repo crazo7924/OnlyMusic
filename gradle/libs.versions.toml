@@ -27,7 +27,7 @@ hilt = "2.61"
 
 # Data & Networking
 coil = "3.7.0"
-newpipeExtractor = "v0.26.4"
+newpipeExtractor = "v0.27.2"
 
 # Tooling
 desugarJdkLibs = "2.1.5"
