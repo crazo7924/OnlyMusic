@@ -50,14 +50,13 @@ room {
 dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.androidx.core.testing)
-    androidTestImplementation(libs.androidx.junit.ktx)
+    androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.mockk.android)
 
     implementation(project(":core"))
-    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.hilt.android)

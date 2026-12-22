@@ -1,5 +1,5 @@
 [versions]
-coreKtxVersion = "1.7.0"
+androidxTestCore = "1.7.0"
 mockk = "1.14.13"
 composeUiTest = "1.12.1"
 robolectric = "4.18.1"
@@ -10,9 +10,9 @@ ksp = "2.3.15"
 detekt = "2.0.0-alpha.8"
 
 # AndroidX
-coreKtx = "1.19.1"
+androidxCore = "1.19.1"
 lifecycle = "2.11.0"
-activityComposeKtx = "1.13.0"
+activityCompose = "1.13.0"
 room = "2.8.5"
 
 # Compose
@@ -42,7 +42,7 @@ espresso = "3.7.0"
 coreTesting = "2.2.0"
 
 [libraries]
-core-ktx = { module = "androidx.test:core-ktx", version.ref = "coreKtxVersion" }
+core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version = "2.61" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
@@ -55,11 +55,11 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 
 # AndroidX
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
-androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
-androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityComposeKtx" }
-androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityComposeKtx" }
+androidx-core = { group = "androidx.core", name = "core", version.ref = "androidxCore" }
+androidx-lifecycle-runtime = { group = "androidx.lifecycle", name = "lifecycle-runtime", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel = { group = "androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "lifecycle" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activityCompose" }
 
 # Compose - Managed by BOM
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -83,7 +83,6 @@ desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_n
 
 # Room
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
-androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 
 # Coil
@@ -101,7 +100,7 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 androidx-core-testing = { group = "androidx.arch.core", name = "core-testing", version.ref = "coreTesting" }
 
 # Testing - Instrumentation
-androidx-junit-ktx = { group = "androidx.test.ext", name = "junit-ktx", version.ref = "androidxJunit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
 
 [plugins]
