@@ -117,6 +117,7 @@ dependencies {
     implementation(project(":features:search"))
     implementation(libs.androidx.activity)
     implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.exoplayer)
     implementation(platform(libs.androidx.compose.bom))

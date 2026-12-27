@@ -12,23 +12,23 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// source: https://stackoverflow.com/a/79277890
-@Composable
-fun Modifier.shimmerLoading(
-    durationMillis: Int = 1000,
-): Modifier {
-    val transition = rememberInfiniteTransition(label = "")
+private const val SHIMMER_END_VALUE = 500f
+private const val SHIMMER_BAND_WIDTH = 180f
 
-    val translateAnimation by transition.animateFloat(
+@Composable
+fun rememberShimmerOffset(durationMillis: Int = 1000): State<Float> {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    return transition.animateFloat(
         initialValue = 0f,
-        targetValue = 500f,
+        targetValue = SHIMMER_END_VALUE,
         animationSpec = infiniteRepeatable(
             animation = tween(
                 durationMillis = durationMillis,
@@ -36,18 +36,29 @@ fun Modifier.shimmerLoading(
             ),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "",
+        label = "shimmerOffset",
     )
+}
 
+@Composable
+fun Modifier.shimmerLoading(
+    durationMillis: Int = 1000,
+    offsetState: State<Float> = rememberShimmerOffset(durationMillis),
+): Modifier {
+    val colors = remember {
+        listOf(
+            Color.LightGray.copy(alpha = 0.08f),
+            Color.LightGray.copy(alpha = 0.22f),
+            Color.LightGray.copy(alpha = 0.08f),
+        )
+    }
     return drawBehind {
+        val offset = offsetState.value
         drawRect(
             brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.LightGray.copy(alpha = 0.1f),
-                    Color.LightGray.copy(alpha = 0.15f),
-                ),
-                start = Offset(x = translateAnimation, y = translateAnimation),
-                end = Offset(x = translateAnimation + 180f, y = translateAnimation + 180f),
+                colors = colors,
+                start = Offset(x = offset, y = offset),
+                end = Offset(x = offset + SHIMMER_BAND_WIDTH, y = offset + SHIMMER_BAND_WIDTH),
             )
         )
     }

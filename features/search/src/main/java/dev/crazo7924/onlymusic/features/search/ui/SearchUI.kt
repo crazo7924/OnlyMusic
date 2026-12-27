@@ -8,6 +8,7 @@ package dev.crazo7924.onlymusic.features.search.ui
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,7 @@ import dev.crazo7924.onlymusic.features.search.SearchState
 import dev.crazo7924.onlymusic.features.search.SearchUiState
 import dev.crazo7924.onlymusic.core.R as commonR
 
+@Suppress("LongMethod", "LongParameterList", "FunctionNaming")
 @Composable
 fun SearchUI(
     searchUiState: SearchUiState,
@@ -51,25 +53,33 @@ fun SearchUI(
     onSearch: () -> Unit,
     onSearchQueryUpdated: (String) -> Unit,
     onQuerySelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    bottomContentPadding: PaddingValues = PaddingValues(0.dp),
     onDeleteRecentQuery: (String) -> Unit = {},
 ) {
-    Scaffold(topBar = {
-        TopSearchBar(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 16.dp),
-            query = searchUiState.query,
-            onQueryChange = onSearchQueryUpdated,
-            onSearch = onSearch,
-            placeholder = stringResource(commonR.string.app_name),
-            recentQueries = searchUiState.recentQueries,
-            querySuggestions = searchUiState.querySuggestions,
-            onRecentQuerySelected = onQuerySelected,
-            onSuggestionSelected = onQuerySelected,
-            onDeleteRecentQuery = onDeleteRecentQuery
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopSearchBar(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 16.dp),
+                query = searchUiState.query,
+                onQueryChange = onSearchQueryUpdated,
+                onSearch = onSearch,
+                placeholder = stringResource(commonR.string.app_name),
+                recentQueries = searchUiState.recentQueries,
+                querySuggestions = searchUiState.querySuggestions,
+                onRecentQuerySelected = onQuerySelected,
+                onSuggestionSelected = onQuerySelected,
+                onDeleteRecentQuery = onDeleteRecentQuery
+            )
+        }
+    ) { innerPadding ->
+        val listContentPadding = PaddingValues(
+            bottom = bottomContentPadding.calculateBottomPadding()
         )
-    }) { innerPadding ->
 
         when (searchUiState.searchState) {
             SearchState.INITIAL -> Column(
@@ -85,38 +95,41 @@ fun SearchUI(
                 SearchList(
                     modifier = Modifier.fillMaxSize(),
                     mediaItems = searchUiState.recentSongs,
-                    onItemClicked = { onItemClicked(it) },
-                    onEnqueue = { onEnqueue(it) },
-                    onEnqueueNext = { onEnqueueNext(it) },
-                    onEnqueueRadio = { onEnqueueRadio(it) }
+                    contentPadding = listContentPadding,
+                    onItemClicked = onItemClicked,
+                    onEnqueue = onEnqueue,
+                    onEnqueueNext = onEnqueueNext,
+                    onEnqueueRadio = onEnqueueRadio
                 )
             }
 
-            SearchState.SEARCHING -> Column(
-                modifier = Modifier.padding(
-                    innerPadding
-                )
-            ) {
-                repeat(times = 8) {
-                    ListItem {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(72.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .shimmerLoading()
-                        )
+            SearchState.SEARCHING -> {
+                val sharedShimmerOffset = rememberShimmerOffset()
+                Column(modifier = Modifier.padding(innerPadding)) {
+                    repeat(times = 8) {
+                        ListItem {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .shimmerLoading(offsetState = sharedShimmerOffset)
+                            )
+                        }
                     }
                 }
             }
 
-            SearchState.SUCCESS -> SearchList(
+            SearchState.SUCCESS,
+            SearchState.LOADING,
+            -> SearchList(
                 modifier = Modifier.padding(innerPadding),
                 mediaItems = searchUiState.suggestions,
-                onItemClicked = { onItemClicked(it) },
-                onEnqueue = { onEnqueue(it) },
-                onEnqueueNext = { onEnqueueNext(it) },
-                onEnqueueRadio = { onEnqueueRadio(it) }
+                contentPadding = listContentPadding,
+                onItemClicked = onItemClicked,
+                onEnqueue = onEnqueue,
+                onEnqueueNext = onEnqueueNext,
+                onEnqueueRadio = onEnqueueRadio
             )
 
             SearchState.EMPTY -> Box(
@@ -124,6 +137,7 @@ fun SearchUI(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .padding(bottom = bottomContentPadding.calculateBottomPadding())
                     .padding(horizontal = 16.dp)
             ) {
                 Text(
@@ -137,6 +151,7 @@ fun SearchUI(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .padding(bottom = bottomContentPadding.calculateBottomPadding())
                     .padding(horizontal = 16.dp)
             ) {
                 Text(
@@ -144,29 +159,25 @@ fun SearchUI(
                     textAlign = TextAlign.Center
                 )
             }
-
-            SearchState.LOADING -> SearchList(
-                modifier = Modifier.padding(innerPadding),
-                mediaItems = searchUiState.suggestions,
-                onItemClicked = { onItemClicked(it) },
-                onEnqueue = { onEnqueue(it) },
-                onEnqueueNext = { onEnqueueNext(it) },
-                onEnqueueRadio = { onEnqueueRadio(it) }
-            )
         }
     }
 }
 
+@Suppress("FunctionNaming", "LongParameterList")
 @Composable
 fun SearchList(
     modifier: Modifier = Modifier,
     mediaItems: List<MediaListItem>,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     onItemClicked: (MediaListItem) -> Unit,
     onEnqueue: (MediaListItem) -> Unit = {},
     onEnqueueNext: (MediaListItem) -> Unit = {},
     onEnqueueRadio: (MediaListItem) -> Unit = {},
 ) {
-    LazyColumn(modifier = modifier) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = contentPadding,
+    ) {
         items(
             count = mediaItems.size,
             key = { index -> mediaItems[index].id }
@@ -183,9 +194,7 @@ fun SearchList(
                         .height(64.dp)
                         .combinedClickable(
                             onClick = { onItemClicked(item) },
-                            onLongClick = {
-                                menuVisible = true
-                            }
+                            onLongClick = { menuVisible = true }
                         )
                 )
 
@@ -222,6 +231,7 @@ fun SearchList(
     }
 }
 
+@Suppress("FunctionNaming")
 @Preview(showBackground = true)
 @Composable
 private fun SearchPreview() {

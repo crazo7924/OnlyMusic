@@ -7,10 +7,12 @@ package dev.crazo7924.onlymusic.ui.main
 
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
@@ -29,12 +31,12 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -71,8 +73,8 @@ fun MainScreen(
     searchViewModel: SearchViewModel,
     mediaControllerManager: MediaControllerManager,
 ) {
-    val playerUiState by playerViewModel.uiState.collectAsState()
-    val searchUiState by searchViewModel.uiState.collectAsState()
+    val playerUiState by playerViewModel.uiState.collectAsStateWithLifecycle()
+    val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
 
     val scaffoldState = rememberBottomSheetScaffoldState(
         bottomSheetState = rememberBottomSheetState(
@@ -83,6 +85,16 @@ fun MainScreen(
 
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 2 })
+
+    BackHandler(enabled = scaffoldState.bottomSheetState.currentValue == SheetValue.Expanded) {
+        scope.launch {
+            if (pagerState.currentPage > 0) {
+                pagerState.animateScrollToPage(page = 0)
+            } else {
+                scaffoldState.bottomSheetState.partialExpand()
+            }
+        }
+    }
 
     BottomSheetScaffold(
         sheetPeekHeight = SHEET_PEEK_HEIGHT,
@@ -107,11 +119,12 @@ fun MainScreen(
                 }
             )
         }
-    ) { _ ->
+    ) { innerPadding ->
         MainSearchContent(
             searchUiState = searchUiState,
             searchViewModel = searchViewModel,
-            mediaControllerManager = mediaControllerManager
+            mediaControllerManager = mediaControllerManager,
+            bottomContentPadding = innerPadding,
         )
     }
 }
@@ -419,9 +432,11 @@ private fun MainSearchContent(
     searchUiState: SearchUiState,
     searchViewModel: SearchViewModel,
     mediaControllerManager: MediaControllerManager,
+    bottomContentPadding: PaddingValues,
 ) {
     SearchUI(
         searchUiState = searchUiState,
+        bottomContentPadding = bottomContentPadding,
         onItemClicked = { item ->
             Log.d(MainActivity.TAG, "Item clicked from search results: ${item.mediaUri}")
             val isPlaylist = item.infoType == InfoItem.InfoType.PLAYLIST

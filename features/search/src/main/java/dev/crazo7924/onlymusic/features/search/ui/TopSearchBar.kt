@@ -66,16 +66,11 @@ fun TopSearchBar(
     )
     val coroutineScope = rememberCoroutineScope()
     val textFieldState = rememberTextFieldState(initialText = query)
-    val pendingQueries = remember { ArrayDeque<String>() }
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    val currentQuery by rememberUpdatedState(query)
 
     LaunchedEffect(query) {
-        val pendingIndex = pendingQueries.indexOf(query)
-        if (pendingIndex >= 0) {
-            repeat(pendingIndex + 1) {
-                pendingQueries.removeFirst()
-            }
-        } else if (textFieldState.text.toString() != query) {
+        if (textFieldState.text.toString() != query) {
             textFieldState.setTextAndPlaceCursorAtEnd(query)
         }
     }
@@ -83,8 +78,7 @@ fun TopSearchBar(
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }
             .collect { currentText ->
-                if (currentText != query) {
-                    pendingQueries.addLast(currentText)
+                if (currentText != currentQuery) {
                     currentOnQueryChange(currentText)
                 }
             }
