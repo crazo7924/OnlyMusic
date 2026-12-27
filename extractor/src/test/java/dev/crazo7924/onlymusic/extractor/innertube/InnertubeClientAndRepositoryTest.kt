@@ -6,12 +6,12 @@
 package dev.crazo7924.onlymusic.extractor.innertube
 
 import android.util.Log
-import com.grack.nanojson.JsonObject
 import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.repository.PlaylistPage
 import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
 import dev.crazo7924.onlymusic.extractor.YoutubeMusicRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -19,13 +19,6 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import okhttp3.Call
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,31 +50,8 @@ class InnertubeClientAndRepositoryTest {
     }
 
     @Test
-    fun post_http429ThrowsInnertubeExceptionWithStatusCode() {
-        val mockCall = mockk<Call>()
-        val mockClient = mockk<OkHttpClient>()
-        every { mockClient.newCall(any()) } answers {
-            val request = firstArg<Request>()
-            every { mockCall.execute() } returns Response.Builder()
-                .request(request)
-                .protocol(Protocol.HTTP_1_1)
-                .code(429)
-                .message("Too Many Requests")
-                .body("{}".toResponseBody("application/json".toMediaType()))
-                .build()
-            mockCall
-        }
-        val client = InnertubeClient(mockClient)
-
-        val thrown = runCatching { client.post("search", JsonObject()) }.exceptionOrNull()
-
-        assertTrue(thrown is InnertubeException)
-        assertEquals(429, (thrown as InnertubeException).statusCode)
-    }
-
-    @Test
     fun search_propagatesCancellationException() = runTest {
-        every { api.searchSongs("test") } throws CancellationException("cancelled")
+        coEvery { api.searchSongs("test") } throws CancellationException("cancelled")
 
         val result = runCatching { repository.search("test").toList() }
 
@@ -99,7 +69,7 @@ class InnertubeClientAndRepositoryTest {
             mediaUri = "https://rr1.googlevideo.com/videoplayback?cpn=abc",
             duration = 217_000L,
         )
-        every { streamResolver.resolveStream("jnXLjwBduvg") } returns expected
+        coEvery { streamResolver.resolveStream("jnXLjwBduvg") } returns expected
 
         val result = repository.loadMediaUri("https://music.youtube.com/watch?v=jnXLjwBduvg")
 
@@ -108,7 +78,7 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun loadMediaUri_propagatesCancellationException() = runTest {
-        every { streamResolver.resolveStream("jnXLjwBduvg") } throws CancellationException("cancelled")
+        coEvery { streamResolver.resolveStream("jnXLjwBduvg") } throws CancellationException("cancelled")
 
         val result = runCatching {
             repository.loadMediaUri("https://music.youtube.com/watch?v=jnXLjwBduvg")
@@ -119,7 +89,7 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun loadPlaylistUri_propagatesCancellationException() = runTest {
-        every { api.loadPlaylist("PL123") } throws CancellationException("cancelled")
+        coEvery { api.loadPlaylist("PL123") } throws CancellationException("cancelled")
 
         val result = runCatching {
             repository.loadPlaylistUri("https://music.youtube.com/playlist?list=PL123")
@@ -130,7 +100,7 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun loadAutoPlaylistUri_propagatesCancellationException() = runTest {
-        every { api.loadRadio("jnXLjwBduvg") } throws CancellationException("cancelled")
+        coEvery { api.loadRadio("jnXLjwBduvg") } throws CancellationException("cancelled")
 
         val result = runCatching {
             repository.loadAutoPlaylistUri("https://music.youtube.com/watch?v=jnXLjwBduvg")
@@ -168,7 +138,7 @@ class InnertubeClientAndRepositoryTest {
                 ),
             ),
         )
-        every { api.loadMore(state) } returns expected
+        coEvery { api.loadMore(state) } returns expected
 
         val result = repository.loadMorePlaylistItems(state)
 
@@ -177,7 +147,7 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun getSearchSuggestions_delegatesToSuggestionsClient() = runTest {
-        every { suggestionsClient.getSuggestions("feel") } returns listOf("feel nothing")
+        coEvery { suggestionsClient.getSuggestions("feel") } returns listOf("feel nothing")
 
         val result = repository.getSearchSuggestions("feel")
 

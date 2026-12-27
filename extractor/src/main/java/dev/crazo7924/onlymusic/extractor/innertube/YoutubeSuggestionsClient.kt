@@ -7,19 +7,22 @@ package dev.crazo7924.onlymusic.extractor.innertube
 
 import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonParser
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 internal class YoutubeSuggestionsClient(
     private val httpClient: OkHttpClient,
     private val country: String = DEFAULT_COUNTRY,
 ) {
-    fun getSuggestions(query: String): List<String> {
-        val encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8.name())
-        val encodedCountry = URLEncoder.encode(country, StandardCharsets.UTF_8.name())
-        val url = "$SUGGESTIONS_URL?client=youtube&ds=yt&gl=$encodedCountry&q=$encodedQuery&xhr=t"
+    suspend fun getSuggestions(query: String): List<String> {
+        val url = SUGGESTIONS_URL.toHttpUrl().newBuilder()
+            .addQueryParameter("client", "youtube")
+            .addQueryParameter("ds", "yt")
+            .addQueryParameter("gl", country)
+            .addQueryParameter("q", query)
+            .addQueryParameter("xhr", "t")
+            .build()
 
         val request = Request.Builder()
             .url(url)
@@ -28,19 +31,11 @@ internal class YoutubeSuggestionsClient(
             .addHeader("Referer", YOUTUBE_ORIGIN)
             .build()
 
-        httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw InnertubeException(
-                    "Suggestions request failed: HTTP ${response.code} ${response.message}",
-                    response.code,
-                )
-            }
-            val rawBody = response.body.string()
-            if (rawBody.isBlank()) {
-                throw InnertubeException("Empty suggestions response received", response.code)
-            }
-            return parseSuggestionsJson(rawBody)
+        val rawBody = httpClient.executeForBody(request, endpointName = "suggestions", checkRateLimit = false)
+        if (rawBody.isBlank()) {
+            throw InnertubeException("Empty suggestions response received")
         }
+        return parseSuggestionsJson(rawBody)
     }
 
     companion object {

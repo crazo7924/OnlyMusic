@@ -33,14 +33,14 @@ internal class YoutubeStreamResolver(
     private val cachedVisitorData = AtomicReference<String?>(null)
     private val random = SecureRandom()
 
-    fun resolveStream(videoId: String): MediaListItem {
+    suspend fun resolveStream(videoId: String): MediaListItem {
         val visitorData = cachedVisitorData.get() ?: fetchVisitorData().also(cachedVisitorData::set)
         val cpn = randomToken(CPN_LENGTH)
         val playerResponse = fetchVisionOsPlayerResponse(videoId, visitorData, cpn)
         return parsePlayerResponse(playerResponse, videoId, cpn)
     }
 
-    private fun fetchVisitorData(): String {
+    private suspend fun fetchVisitorData(): String {
         val payload = JsonObject().apply {
             put("context", buildVisionOsContext(visitorData = null))
         }
@@ -55,7 +55,7 @@ internal class YoutubeStreamResolver(
             ?: throw InnertubeException("Could not obtain visitorData from Innertube")
     }
 
-    private fun fetchVisionOsPlayerResponse(
+    private suspend fun fetchVisionOsPlayerResponse(
         videoId: String,
         visitorData: String,
         cpn: String,
@@ -75,7 +75,7 @@ internal class YoutubeStreamResolver(
         )
     }
 
-    private fun executePost(
+    private suspend fun executePost(
         url: String,
         payload: JsonObject,
         endpointName: String,
@@ -89,22 +89,11 @@ internal class YoutubeStreamResolver(
             .addHeader("X-Goog-Api-Format-Version", GOOG_API_FORMAT_VERSION)
             .build()
 
-        httpClient.newCall(request).execute().use { response ->
-            if (response.code == HTTP_TOO_MANY_REQUESTS) {
-                throw InnertubeException("Rate limited (HTTP 429) on $endpointName", response.code)
-            }
-            if (!response.isSuccessful) {
-                throw InnertubeException(
-                    "Innertube request to $endpointName failed: HTTP ${response.code} ${response.message}",
-                    response.code,
-                )
-            }
-            val rawBody = response.body.string()
-            return try {
-                JsonParser.`object`().from(rawBody)
-            } catch (e: Exception) {
-                throw InnertubeException("Failed to parse JSON response from $endpointName", response.code, e)
-            }
+        val rawBody = httpClient.executeForBody(request, endpointName)
+        return try {
+            JsonParser.`object`().from(rawBody)
+        } catch (e: Exception) {
+            throw InnertubeException("Failed to parse JSON response from $endpointName", cause = e)
         }
     }
 
@@ -154,7 +143,6 @@ internal class YoutubeStreamResolver(
         private const val VISITOR_ID_URL = "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false"
         private const val PLAYER_URL = "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"
         private const val JSON_CONTENT_TYPE = "application/json"
-        private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val CPN_LENGTH = 16
         private const val T_PARAM_LENGTH = 12
         private const val NONCE_ALPHABET =
