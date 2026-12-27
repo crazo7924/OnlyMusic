@@ -127,15 +127,19 @@ class SearchViewModel @Inject constructor(
 
         searchJob = viewModelScope.launch {
             val collected = mutableListOf<MediaListItem>()
+            var hasError = false
             searchRepository.search(currentQuery).collect { resultItem ->
-                resultItem.onSuccess { media ->
-                    collected.add(media)
-                }
+                resultItem
+                    .onSuccess { media -> collected.add(media) }
+                    .onFailure { hasError = true }
             }
 
             if (collected.isEmpty()) {
                 _uiState.update {
-                    it.copy(suggestions = emptyList(), searchState = SearchState.ERROR)
+                    it.copy(
+                        suggestions = emptyList(),
+                        searchState = if (hasError) SearchState.ERROR else SearchState.EMPTY
+                    )
                 }
                 return@launch
             }
