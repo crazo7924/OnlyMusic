@@ -9,6 +9,6 @@ import dev.crazo7924.onlymusic.core.MediaListItem
 import kotlinx.coroutines.flow.Flow
 
 interface SearchRepository {
-    suspend fun search(query: String): Flow<Result<MediaListItem>>
+    fun search(query: String): Flow<Result<MediaListItem>>
     suspend fun getSearchSuggestions(query: String): Result<List<String>>
 }

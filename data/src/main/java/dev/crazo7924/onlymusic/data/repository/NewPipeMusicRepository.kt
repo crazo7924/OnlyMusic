@@ -49,7 +49,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
         YoutubeParsingHelper.setConsentAccepted(true)
     }
 
-    override suspend fun search(query: String): Flow<Result<MediaListItem>> =
+    override fun search(query: String): Flow<Result<MediaListItem>> =
         flow {
             val linkHandler = YoutubeSearchQueryHandlerFactory.getInstance().fromQuery(
                 query,
@@ -146,7 +146,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
             )
         }
 
-    override suspend fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> = flow {
+    override fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> = flow {
         val youtubeService = ServiceList.YouTube
         val initOutcome = runCatchingCancellable { youtubeService.getPlaylistExtractor(uri) }
         val playListExtractor = initOutcome.getOrElse {
@@ -177,7 +177,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
+    override fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
         flow {
             if (uri.isNullOrBlank()) return@flow
 
@@ -221,7 +221,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
             }
         }.flowOn(Dispatchers.IO)
 
-    override suspend fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
+    override fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
         flow {
             val extractor = currentExtractor ?: return@flow
             val page = currentPage ?: return@flow

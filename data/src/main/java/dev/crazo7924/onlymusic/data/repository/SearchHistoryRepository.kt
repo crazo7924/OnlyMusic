@@ -8,7 +8,7 @@ package dev.crazo7924.onlymusic.data.repository
 import kotlinx.coroutines.flow.Flow
 
 interface SearchHistoryRepository {
-    suspend fun getRecentQueries(): Flow<List<String>>
+    fun getRecentQueries(): Flow<List<String>>
     suspend fun addRecentQuery(query: String)
     suspend fun deleteRecentQuery(query: String)
 }

@@ -13,7 +13,7 @@ import java.net.URI
 import java.util.UUID
 
 @Database(
-    version = 3,
+    version = 4,
     exportSchema = true,
     entities = [
         Playlist::class,
@@ -21,7 +21,8 @@ import java.util.UUID
         Artist::class,
         PlaylistSongsCrossRef::class,
         SongArtistCrossRef::class,
-        SearchHistoryEntity::class
+        SearchHistoryEntity::class,
+        QueueStateEntity::class,
     ]
 )
 @TypeConverters(Converters::class)
@@ -30,6 +31,7 @@ abstract class OnlyMusicDatabase : RoomDatabase() {
     abstract fun songDao(): SongDao
     abstract fun artistDao(): ArtistDao
     abstract fun searchHistoryDao(): SearchHistoryDao
+    abstract fun queueStateDao(): QueueStateDao
 }
 
 class Converters {

@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface MediaRepository {
     suspend fun loadMediaUri(uri: String?): Result<MediaListItem>
-    suspend fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>>
-    suspend fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>>
-    suspend fun loadMorePlaylistItems(): Flow<Result<MediaListItem>>
+    fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>>
+    fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>>
+    fun loadMorePlaylistItems(): Flow<Result<MediaListItem>>
 }
