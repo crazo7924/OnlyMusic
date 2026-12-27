@@ -27,7 +27,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.net.URI
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class CachingMusicRepository @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val searchRepository: SearchRepository,
