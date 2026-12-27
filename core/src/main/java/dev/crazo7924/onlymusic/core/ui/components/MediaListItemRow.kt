@@ -7,6 +7,7 @@ package dev.crazo7924.onlymusic.core.ui.components
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
@@ -55,10 +56,18 @@ fun MediaListItemRow(
     val displayTitle = title ?: stringResource(R.string.song_unknown_title)
     val displayArtist = artist ?: stringResource(R.string.song_unknown_artist)
 
-    val intrinsicSize = with(LocalDensity.current) {
-        Size(48.dp.toPx(), 48.dp.toPx())
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val intrinsicSize = remember(density) {
+        with(density) { Size(48.dp.toPx(), 48.dp.toPx()) }
     }
     val icon = iconForInfoType(infoType, intrinsicSize)
+    val imageRequest = remember(context, thumbnailUri) {
+        ImageRequest.Builder(context)
+            .crossfade(true)
+            .data(thumbnailUri)
+            .build()
+    }
 
     CommonListItem(
         title = displayTitle,
@@ -66,10 +75,7 @@ fun MediaListItemRow(
         leadingContent = {
             AsyncImage(
                 modifier = Modifier.size(imageSize),
-                model = ImageRequest.Builder(LocalContext.current)
-                    .crossfade(true)
-                    .data(thumbnailUri)
-                    .build(),
+                model = imageRequest,
                 contentDescription = null,
                 error = icon,
                 placeholder = icon,

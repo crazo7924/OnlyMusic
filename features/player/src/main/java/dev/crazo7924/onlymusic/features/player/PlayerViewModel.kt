@@ -22,17 +22,20 @@ class PlayerViewModel @Inject constructor() : ViewModel() {
     private val _uiState = MutableStateFlow(value = PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
+    private val _playbackPositionMs = MutableStateFlow(0L)
+    val playbackPositionMs: StateFlow<Long> = _playbackPositionMs.asStateFlow()
+
     fun updatePosition(position: Long) {
-        _uiState.update {
-            it.copy(position = position)
-        }
+        _playbackPositionMs.value = position.coerceAtLeast(0L)
     }
 
     fun updateDuration(duration: Long) {
-        _uiState.update {
-            it.copy(duration = duration)
+        val clamped = duration.coerceAtLeast(0L)
+        if (_uiState.value.duration != clamped) {
+            _uiState.update {
+                it.copy(duration = clamped)
+            }
         }
-
     }
 
     fun setError(errorMessage: String?) {
@@ -40,6 +43,7 @@ class PlayerViewModel @Inject constructor() : ViewModel() {
             it.copy(playbackState = PlaybackState.ERROR, errorMessage = errorMessage)
         }
     }
+
     /**
      * Updates the various state values from the player object itself.
      *
@@ -56,13 +60,13 @@ class PlayerViewModel @Inject constructor() : ViewModel() {
             else -> PlaybackState.PAUSED
         }
 
+        _playbackPositionMs.value = player.currentPosition.coerceAtLeast(0L)
         _uiState.update {
             it.copy(
                 playbackState = mappedState,
                 media = player.currentMediaItem,
                 currentMediaItemIndex = player.currentMediaItemIndex.coerceAtLeast(0),
                 queue = player.currentTimeline.toMediaItems(),
-                position = player.currentPosition.coerceAtLeast(0L),
                 duration = player.duration.coerceAtLeast(0L),
                 errorMessage = player.playerError?.message,
             )
