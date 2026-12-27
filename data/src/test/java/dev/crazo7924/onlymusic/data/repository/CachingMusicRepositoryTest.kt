@@ -10,6 +10,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import dev.crazo7924.onlymusic.core.ArtistRef
 import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.repository.MediaRepository
@@ -151,6 +152,61 @@ class CachingMusicRepositoryTest {
 
         repository.deleteRecentQuery("rock music")
         assertEquals(listOf("jazz"), repository.getRecentQueries().first())
+    }
+
+    @Test
+    fun `saveToRecents stores multiple artists and replaces stale links`() = runTest {
+        val song = createItem("jnXLjwBduvg", "FEEL NOTHING", "The Plot In You").copy(
+            artists = listOf(ArtistRef(id = "UC3rg3I7OgjcT8lqydbj4Geg", name = "The Plot In You")),
+        )
+        repository.saveToRecents(song)
+
+        val collab = song.copy(
+            artist = "Artist A, Artist B",
+            artists = listOf(
+                ArtistRef(id = "UC_A", name = "Artist A"),
+                ArtistRef(id = "UC_B", name = "Artist B"),
+            ),
+        )
+        repository.saveToRecents(collab)
+
+        val saved = repository.getRecentSongs().first().single()
+        assertEquals(
+            setOf(
+                ArtistRef(id = "UC_A", name = "Artist A"),
+                ArtistRef(id = "UC_B", name = "Artist B"),
+            ),
+            saved.artists.toSet(),
+        )
+    }
+
+    @Test
+    fun `saveToRecents deduplicates artist by browseId and backfills legacy row`() = runTest {
+        val legacySong = createItem("s1", "Song 1", "The Plot In You")
+        repository.saveToRecents(legacySong)
+
+        val withBrowseId = legacySong.copy(
+            artists = listOf(ArtistRef(id = "UC3rg3I7OgjcT8lqydbj4Geg", name = "The Plot In You")),
+        )
+        repository.saveToRecents(withBrowseId)
+
+        val renamed = legacySong.copy(
+            id = "s2",
+            title = "Song 2",
+            artist = "The Plot In You Official",
+            artists = listOf(ArtistRef(id = "UC3rg3I7OgjcT8lqydbj4Geg", name = "The Plot In You Official")),
+        )
+        repository.saveToRecents(renamed)
+
+        val artistCount = database.openHelper.readableDatabase
+            .query("SELECT COUNT(*) FROM Artist WHERE browseId = 'UC3rg3I7OgjcT8lqydbj4Geg'")
+            .use { cursor ->
+                cursor.moveToFirst()
+                cursor.getInt(0)
+            }
+        assertEquals(1, artistCount)
+        val stored = database.artistDao().getArtistByBrowseId("UC3rg3I7OgjcT8lqydbj4Geg")
+        assertEquals("The Plot In You Official", stored?.name)
     }
 
     private fun createItem(id: String, title: String, artist: String) = MediaListItem(
