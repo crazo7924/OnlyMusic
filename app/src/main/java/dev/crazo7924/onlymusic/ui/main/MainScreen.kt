@@ -94,6 +94,7 @@ fun MainScreen(
                 sheetState = scaffoldState.bottomSheetState,
                 peekHeight = SHEET_PEEK_HEIGHT,
                 playerUiState = playerUiState,
+                playbackPositionMsFlow = playerViewModel.playbackPositionMs,
                 mediaControllerManager = mediaControllerManager,
                 pagerState = pagerState,
                 onExpand = { scope.launch { scaffoldState.bottomSheetState.expand() } },
@@ -122,6 +123,7 @@ private fun SheetContent(
     sheetState: SheetState,
     peekHeight: Dp,
     playerUiState: PlayerUiState,
+    playbackPositionMsFlow: kotlinx.coroutines.flow.StateFlow<Long>,
     mediaControllerManager: MediaControllerManager,
     pagerState: PagerState,
     onExpand: () -> Unit,
@@ -185,6 +187,7 @@ private fun SheetContent(
             ) {
                 ExpandedPlayerSheet(
                     playerUiState = playerUiState,
+                    playbackPositionMsFlow = playbackPositionMsFlow,
                     mediaControllerManager = mediaControllerManager,
                     pagerState = pagerState,
                     onCollapse = onCollapse
@@ -274,6 +277,7 @@ private fun MiniPlayerTrailingActions(
 @Composable
 private fun ExpandedPlayerSheet(
     playerUiState: PlayerUiState,
+    playbackPositionMsFlow: kotlinx.coroutines.flow.StateFlow<Long>,
     mediaControllerManager: MediaControllerManager,
     pagerState: PagerState,
     onCollapse: () -> Unit,
@@ -285,6 +289,7 @@ private fun ExpandedPlayerSheet(
         when (page) {
             0 -> PlayerPage(
                 playerUiState = playerUiState,
+                playbackPositionMsFlow = playbackPositionMsFlow,
                 mediaControllerManager = mediaControllerManager,
                 pagerState = pagerState,
                 onCollapse = onCollapse
@@ -361,6 +366,7 @@ private fun ExpandedPlayerSheet(
 @Composable
 private fun PlayerPage(
     playerUiState: PlayerUiState,
+    playbackPositionMsFlow: kotlinx.coroutines.flow.StateFlow<Long>,
     mediaControllerManager: MediaControllerManager,
     pagerState: PagerState,
     onCollapse: () -> Unit,
@@ -368,6 +374,7 @@ private fun PlayerPage(
     val scope = rememberCoroutineScope()
     PlayerUI(
         playerUiState = playerUiState,
+        playbackPositionMsFlow = playbackPositionMsFlow,
         onSeekTo = { position ->
             val positionMs = position.toLong().coerceAtLeast(0L)
             Log.d(MainActivity.TAG, "Perform seek to: $positionMs ms")

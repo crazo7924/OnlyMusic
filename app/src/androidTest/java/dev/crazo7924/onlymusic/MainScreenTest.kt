@@ -33,6 +33,7 @@ class MainScreenTest {
         val searchViewModel: SearchViewModel = mockk(relaxed = true)
 
         every { playerViewModel.uiState } returns MutableStateFlow(PlayerUiState())
+        every { playerViewModel.playbackPositionMs } returns MutableStateFlow(0L)
         every { searchViewModel.uiState } returns MutableStateFlow(SearchUiState())
 
         composeTestRule.setContent {
@@ -54,6 +55,7 @@ class MainScreenTest {
         val searchViewModel: SearchViewModel = mockk(relaxed = true)
 
         every { playerViewModel.uiState } returns MutableStateFlow(PlayerUiState())
+        every { playerViewModel.playbackPositionMs } returns MutableStateFlow(0L)
         every { searchViewModel.uiState } returns MutableStateFlow(SearchUiState())
 
         composeTestRule.setContent {

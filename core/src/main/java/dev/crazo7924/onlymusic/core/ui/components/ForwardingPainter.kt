@@ -44,7 +44,7 @@ private class ForwardingPainter(
         get() = size ?: painter.intrinsicSize
 
     override fun applyAlpha(alpha: Float): Boolean {
-        if (alpha != DefaultAlpha) {
+        if (this.alpha != alpha) {
             this.alpha = alpha
             this.info = newInfo()
         }
@@ -52,7 +52,7 @@ private class ForwardingPainter(
     }
 
     override fun applyColorFilter(colorFilter: ColorFilter?): Boolean {
-        if (colorFilter != null) {
+        if (this.colorFilter != colorFilter) {
             this.colorFilter = colorFilter
             this.info = newInfo()
         }

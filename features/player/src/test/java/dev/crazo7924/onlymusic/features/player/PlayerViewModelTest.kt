@@ -24,9 +24,9 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `updatePosition updates uiState position`() {
+    fun `updatePosition updates playbackPositionMs flow`() {
         viewModel.updatePosition(1500L)
-        assertEquals(1500L, viewModel.uiState.value.position)
+        assertEquals(1500L, viewModel.playbackPositionMs.value)
     }
 
     @Test
@@ -61,7 +61,7 @@ class PlayerViewModelTest {
         viewModel.updateStateFromPlayer(player)
 
         assertEquals(PlaybackState.PLAYING, viewModel.uiState.value.playbackState)
-        assertEquals(1000L, viewModel.uiState.value.position)
+        assertEquals(1000L, viewModel.playbackPositionMs.value)
         assertEquals(5000L, viewModel.uiState.value.duration)
     }
 
