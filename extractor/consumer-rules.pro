@@ -1,4 +1,3 @@
-## Rules for NewPipeExtractor
--keep class org.mozilla.javascript.** { *; }
--keep class org.mozilla.classfile.ClassFileWriter
--dontwarn org.mozilla.javascript.tools.**
+## Keep rules for :extractor
+# NewPipeExtractor and Rhino have been removed; nanojson and OkHttp
+# ship their own rules or need no additional reflection keep rules.
