@@ -8,7 +8,7 @@
 import com.android.build.api.dsl.ApkSigningConfig
 
 plugins {
-    alias(libs.plugins.android.application)
+    id("onlymusic.android.application")
     alias(libs.plugins.google.dagger.hilt.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.devtools.ksp)
@@ -34,15 +34,9 @@ fun ApkSigningConfig.applySigning(values: SigningConfig) {
 
 android {
     namespace = "dev.crazo7924.onlymusic"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
-    }
 
     defaultConfig {
         applicationId = "dev.crazo7924.onlymusic"
-        minSdk = 26
         versionCode = 20
         versionName = "0.9.0"
 
@@ -83,8 +77,6 @@ android {
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 
     buildFeatures {
