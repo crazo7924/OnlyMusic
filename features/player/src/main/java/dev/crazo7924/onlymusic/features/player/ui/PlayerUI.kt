@@ -231,11 +231,11 @@ private fun PlaybackProgressControls(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(48.dp),
                 onClick = onPlayPrevious
             ) {
                 Icon(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.size(36.dp),
                     imageVector = Icons.Rounded.SkipPrevious,
                     contentDescription = stringResource(R.string.go_previous_icon_description),
                     tint = MaterialTheme.colorScheme.secondary
@@ -263,11 +263,11 @@ private fun PlaybackProgressControls(
             }
 
             IconButton(
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(48.dp),
                 onClick = onPlayNext
             ) {
                 Icon(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.size(36.dp),
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = stringResource(R.string.go_next_icon_description),
                     tint = MaterialTheme.colorScheme.secondary
