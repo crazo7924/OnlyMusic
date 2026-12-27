@@ -31,9 +31,11 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_SONGS
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import javax.inject.Inject
+import javax.inject.Singleton
 
 private const val CHUNK_SIZE = 5
 
+@Singleton
 class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepository {
 
     private var currentExtractor: ListExtractor<out InfoItem>? = null
