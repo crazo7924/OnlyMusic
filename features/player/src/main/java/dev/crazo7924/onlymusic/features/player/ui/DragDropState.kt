@@ -15,16 +15,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val SCROLL_THRESHOLD_PX = 150f
 private const val MAX_SCROLL_SPEED_PX = 25f
-private const val AUTO_SCROLL_DELAY_MS = 16L
 
 class DragDropState(
     val lazyListState: LazyListState,
@@ -116,6 +114,7 @@ class DragDropState(
                 overscrollJob = coroutineScope.launch {
                     var keepScrolling = true
                     while (isActive && draggingItemIndex != null && keepScrolling) {
+                        withFrameNanos { }
                         val delta = calculateOverscroll()
                         if (delta != 0f) {
                             val consumed = lazyListState.scrollBy(delta)
@@ -127,9 +126,6 @@ class DragDropState(
                             }
                         } else {
                             keepScrolling = false
-                        }
-                        if (keepScrolling) {
-                            delay(AUTO_SCROLL_DELAY_MS.milliseconds)
                         }
                     }
                 }

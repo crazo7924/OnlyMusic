@@ -52,6 +52,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +106,17 @@ private fun canMoveItem(from: Int, to: Int, currentIndex: Int): Boolean {
     return notCurrent && samePartition
 }
 
+private fun List<MediaListItem>.toStagedQueueItems(): List<StagedQueueItem> {
+    val counts = HashMap<String, Int>()
+    return map { item ->
+        val baseKey = "${item.id}_${item.mediaUri}"
+        val occurrence = counts.getOrDefault(baseKey, 0)
+        counts[baseKey] = occurrence + 1
+        val stableId = if (occurrence == 0) baseKey else "${baseKey}_dup$occurrence"
+        StagedQueueItem(stableId = stableId, mediaListItem = item)
+    }
+}
+
 @Suppress("FunctionNaming", "LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,13 +143,15 @@ fun QueueUI(
     },
     onLoadMore: () -> Unit = {},
 ) {
+    val stableItems = remember(items) { items.toStagedQueueItems() }
     var isEditMode by remember { mutableStateOf(false) }
-    var stagedQueue by remember(items, isEditMode) {
-        mutableStateOf(
-            items.mapIndexed { index, item ->
-                StagedQueueItem(stableId = "${item.id}_${item.mediaUri}_$index", mediaListItem = item)
-            }
-        )
+    var stagedQueue by remember { mutableStateOf(stableItems) }
+    val displayItems = if (isEditMode) stagedQueue else stableItems
+
+    LaunchedEffect(stableItems, isEditMode) {
+        if (!isEditMode) {
+            stagedQueue = stableItems
+        }
     }
 
     Scaffold(
@@ -199,19 +213,13 @@ fun QueueUI(
             ) {
                 QueueList(
                     modifier = Modifier.fillMaxSize(),
-                    stagedItems = if (isEditMode) {
-                        stagedQueue
-                    } else {
-                        items.mapIndexed { index, item ->
-                            StagedQueueItem(
-                                stableId = "${item.id}_${item.mediaUri}_$index",
-                                mediaListItem = item
-                            )
-                        }
-                    },
+                    stagedItems = displayItems,
                     currentIndex = currentIndex,
                     isEditMode = isEditMode,
-                    onEnterEditMode = { isEditMode = true },
+                    onEnterEditMode = {
+                        stagedQueue = items.toStagedQueueItems()
+                        isEditMode = true
+                    },
                     onItemClicked = { index ->
                         if (!isEditMode) onItemClicked(index)
                     },
@@ -237,12 +245,7 @@ fun QueueUI(
                     visible = isEditMode,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     onCancel = {
-                        stagedQueue = items.mapIndexed { index, item ->
-                            StagedQueueItem(
-                                stableId = "${item.id}_${item.mediaUri}_$index",
-                                mediaListItem = item
-                            )
-                        }
+                        stagedQueue = items.toStagedQueueItems()
                         isEditMode = false
                     },
                     onConfirm = {
@@ -339,7 +342,9 @@ fun QueueList(
         derivedStateOf {
             val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
             val totalItemsCount = listState.layoutInfo.totalItemsCount
-            lastVisibleItemIndex != null && lastVisibleItemIndex >= totalItemsCount - LOAD_MORE_THRESHOLD
+            totalItemsCount > 0 &&
+                lastVisibleItemIndex != null &&
+                lastVisibleItemIndex >= totalItemsCount - LOAD_MORE_THRESHOLD
         }
     }
 
@@ -372,11 +377,11 @@ fun QueueList(
                 isPlayed = isPlayed,
                 isEditMode = isEditMode,
                 isDragging = isDragging,
-                draggingItemOffset = dragDropState.draggingItemOffset,
+                draggingItemOffsetProvider = { dragDropState.draggingItemOffset },
                 onEnterEditMode = onEnterEditMode,
                 onItemClicked = onItemClicked,
                 onItemRemoved = onItemRemoved,
-                onDragStart = { dragDropState.onDragStart(index) },
+                onDragStart = { startIndex -> dragDropState.onDragStart(startIndex) },
                 onDragEnd = { dragDropState.onDragEnd() },
                 onDragCancel = { dragDropState.onDragCancel() },
                 onDrag = { amount -> dragDropState.onDrag(amount) }
@@ -394,22 +399,28 @@ private fun LazyItemScope.QueueItemRow(
     isPlayed: Boolean,
     isEditMode: Boolean,
     isDragging: Boolean,
-    draggingItemOffset: Float,
+    draggingItemOffsetProvider: () -> Float,
     onEnterEditMode: () -> Unit,
     onItemClicked: (Int) -> Unit,
     onItemRemoved: (Int) -> Unit,
-    onDragStart: () -> Unit,
+    onDragStart: (Int) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     onDrag: (Float) -> Unit,
 ) {
+    val currentIndex by rememberUpdatedState(index)
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+
     MediaListItemRow(
         mediaListItem = item.mediaListItem,
         imageSize = if (isPlaying) ITEM_IMAGE_SIZE_PLAYING.dp else ITEM_IMAGE_SIZE_DEFAULT.dp,
         modifier = Modifier
             .zIndex(if (isDragging) DRAGGED_Z_INDEX else DEFAULT_Z_INDEX)
             .graphicsLayer {
-                translationY = if (isDragging) draggingItemOffset else 0f
+                translationY = if (isDragging) draggingItemOffsetProvider() else 0f
             }
             .then(
                 if (isDragging) {
@@ -469,14 +480,14 @@ private fun LazyItemScope.QueueItemRow(
                         modifier = Modifier
                             .size(ACTION_BUTTON_SIZE.dp)
                             .padding(DRAG_HANDLE_PADDING.dp)
-                            .pointerInput(index) {
+                            .pointerInput(item.stableId) {
                                 detectVerticalDragGestures(
-                                    onDragStart = { onDragStart() },
-                                    onDragEnd = { onDragEnd() },
-                                    onDragCancel = { onDragCancel() },
+                                    onDragStart = { currentOnDragStart(currentIndex) },
+                                    onDragEnd = { currentOnDragEnd() },
+                                    onDragCancel = { currentOnDragCancel() },
                                     onVerticalDrag = { change, dragAmount ->
                                         change.consume()
-                                        onDrag(dragAmount)
+                                        currentOnDrag(dragAmount)
                                     }
                                 )
                             }
