@@ -16,24 +16,30 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import dev.crazo7924.onlymusic.features.player.PlayerViewModel
 import dev.crazo7924.onlymusic.service.PlayerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ExecutionException
 import kotlin.time.Duration.Companion.milliseconds
 
 class MediaControllerManager(
-    private val context: Context,
+    context: Context,
     private val playerViewModel: PlayerViewModel,
     private val lifecycleScope: LifecycleCoroutineScope,
 ) {
+    private val appContext: Context = context.applicationContext ?: context
+
     // For testing
     internal var mediaControllerBuilderFactory: (Context, SessionToken) -> MediaController.Builder =
-        { context, sessionToken ->
-            MediaController.Builder(context, sessionToken)
+        { ctx, sessionToken ->
+            MediaController.Builder(ctx, sessionToken)
         }
 
     private var mediaControllerFuture: ListenableFuture<MediaController>? = null
+    private var connectedController: MediaController? = null
+    private var playerListener: PlayerListener? = null
 
     fun initialize() {
         if (mediaControllerFuture != null) {
@@ -41,28 +47,54 @@ class MediaControllerManager(
         }
 
         val sessionToken = SessionToken(
-            context,
-            ComponentName(context, PlayerService::class.java)
+            appContext,
+            ComponentName(appContext, PlayerService::class.java)
         )
 
-        mediaControllerFuture = mediaControllerBuilderFactory(context, sessionToken).buildAsync()
-        mediaControllerFuture?.addListener(
+        val future = mediaControllerBuilderFactory(appContext, sessionToken).buildAsync()
+        mediaControllerFuture = future
+        future.addListener(
             {
-                val mediaController = mediaControllerFuture?.get() ?: return@addListener
+                val mediaController = try {
+                    future.get()
+                } catch (e: ExecutionException) {
+                    Log.e(TAG, "Failed to connect MediaController", e)
+                    if (mediaControllerFuture === future) {
+                        mediaControllerFuture = null
+                    }
+                    return@addListener
+                } catch (_: CancellationException) {
+                    if (mediaControllerFuture === future) {
+                        mediaControllerFuture = null
+                    }
+                    return@addListener
+                } ?: return@addListener
+
                 Log.d(TAG, "MediaController connected.")
+                connectedController = mediaController
 
                 // Initial state that might have been missed before connection
                 playerViewModel.updateStateFromPlayer(mediaController)
 
-                mediaController.addListener(PlayerListener(playerViewModel, lifecycleScope))
+                val listener = PlayerListener(playerViewModel, lifecycleScope)
+                playerListener = listener
+                mediaController.addListener(listener)
+                if (mediaController.isPlaying) {
+                    listener.startPositionUpdates(mediaController)
+                }
             },
             MoreExecutors.directExecutor()
         )
     }
 
     fun release() {
+        playerListener?.let { listener ->
+            listener.stopPositionUpdates()
+            connectedController?.removeListener(listener)
+        }
+        playerListener = null
+        connectedController = null
         mediaControllerFuture?.let {
-            // Use the directExecutor to avoid thread mismatches during release
             MediaController.releaseFuture(it)
             Log.d(TAG, "MediaController released.")
         }
@@ -81,12 +113,12 @@ class MediaControllerManager(
 
         private var positionUpdateJob: Job? = null
 
-        private fun stopPositionUpdates() {
+        fun stopPositionUpdates() {
             positionUpdateJob?.cancel()
             positionUpdateJob = null
         }
 
-        private fun startPositionUpdates(player: Player) {
+        fun startPositionUpdates(player: Player) {
             stopPositionUpdates() // Ensure only one job is running
             positionUpdateJob = coroutineScope.launch {
                 while (isActive) {
@@ -101,8 +133,9 @@ class MediaControllerManager(
         override fun onEvents(player: Player, events: Player.Events) {
             super.onEvents(player, events)
 
-            // Update everything that might have changed, using the fresh 'player' instance
-            playerViewModel.updateStateFromPlayer(player)
+            if (events.containsAny(*STATE_UPDATE_EVENTS)) {
+                playerViewModel.updateStateFromPlayer(player)
+            }
 
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
                 if (player.isPlaying) {
@@ -128,5 +161,15 @@ class MediaControllerManager(
     companion object {
         private const val TAG = "MediaControllerManager"
         const val UPDATE_DELAY = 500L
+        private val STATE_UPDATE_EVENTS = intArrayOf(
+            Player.EVENT_PLAYBACK_STATE_CHANGED,
+            Player.EVENT_PLAY_WHEN_READY_CHANGED,
+            Player.EVENT_IS_PLAYING_CHANGED,
+            Player.EVENT_MEDIA_ITEM_TRANSITION,
+            Player.EVENT_MEDIA_METADATA_CHANGED,
+            Player.EVENT_TIMELINE_CHANGED,
+            Player.EVENT_POSITION_DISCONTINUITY,
+            Player.EVENT_PLAYER_ERROR,
+        )
     }
 }
