@@ -63,6 +63,8 @@ android {
     buildTypes {
         debug {
             versionNameSuffix = "-debug-${gitShortCommitId.get()}"
+            applicationIdSuffix = ".debug"
+            resValue("string", "app_name", "OnlyMusic (Debug)")
             if (debugSigning.isConfigured) {
                 signingConfig = signingConfigs.getByName("debug")
             }
@@ -87,6 +89,7 @@ android {
 
     buildFeatures {
         compose = true
+        resValues = true
     }
 
     packaging {
