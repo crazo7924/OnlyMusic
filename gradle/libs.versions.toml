@@ -48,8 +48,8 @@ coreTesting = "2.2.0"
 [libraries]
 android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
-hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version = "2.61" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "composeUiTest" }

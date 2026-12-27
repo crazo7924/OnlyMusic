@@ -39,7 +39,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit4)
-    testImplementation(libs.core)
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
 }

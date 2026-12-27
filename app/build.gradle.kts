@@ -3,8 +3,6 @@
  * SPDX-FileCopyrightText: 2026 Bharat Dev Burman
  */
 
-@file:Suppress("AvoidDuplicateDependencies")
-
 import com.android.build.api.dsl.ApkSigningConfig
 
 plugins {
@@ -96,12 +94,6 @@ android {
             isReturnDefaultValues = true
         }
     }
-
-    sourceSets {
-        ksp {
-            arg("room.schemaLocation", "$projectDir/schemas")
-        }
-    }
 }
 
 dependencies {
@@ -125,11 +117,8 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)
@@ -145,7 +134,7 @@ dependencies {
     androidTestImplementation(libs.mockk.android)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.hilt.android.testing)
-    androidTestImplementation(libs.core)
+    androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     kspAndroidTest(libs.hilt.compiler)
 
