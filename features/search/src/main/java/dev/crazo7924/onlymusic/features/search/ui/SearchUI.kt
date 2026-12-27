@@ -123,6 +123,7 @@ fun SearchUI(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(innerPadding)
                     .padding(horizontal = 16.dp)
             ) {
                 Text(
@@ -132,6 +133,7 @@ fun SearchUI(
             }
 
             SearchState.LOADING -> SearchList(
+                modifier = Modifier.padding(innerPadding),
                 mediaItems = searchUiState.suggestions,
                 onItemClicked = { onItemClicked(it) },
                 onEnqueue = { onEnqueue(it) },
