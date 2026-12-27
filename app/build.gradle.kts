@@ -65,11 +65,9 @@ android {
         }
         release {
             versionNameSuffix = "-release-${gitShortCommitId.get()}"
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            optimization {
+                enable = true
+            }
             if (releaseSigning.isConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
