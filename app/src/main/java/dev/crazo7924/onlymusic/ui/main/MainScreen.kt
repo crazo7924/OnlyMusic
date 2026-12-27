@@ -439,46 +439,55 @@ private fun MainSearchContent(
         bottomContentPadding = bottomContentPadding,
         onItemClicked = { item ->
             Log.d(MainActivity.TAG, "Item clicked from search results: ${item.mediaUri}")
-            val isPlaylist = item.infoType == MediaInfoType.PLAYLIST
-            val uriKey = if (isPlaylist) PlayerService.KEY_PLAYLIST_URI else PlayerService.KEY_URI
-            val bundle = Bundle().apply {
-                putString(uriKey, item.mediaUri)
-                putBoolean(PlayerService.KEY_PLAY_WHEN_READY, true)
-            }
-            val command = when (item.infoType) {
-                MediaInfoType.STREAM -> PlayerService.COMMAND_LOAD_STREAM_URI
-                MediaInfoType.PLAYLIST -> PlayerService.COMMAND_LOAD_PLAYLIST_URI
-                MediaInfoType.CHANNEL -> null
-            }
-            command?.let {
-                mediaControllerManager.getController()?.sendCustomCommand(it, bundle)
-                Log.d(
-                    MainActivity.TAG,
-                    "Sent command ${it.customAction} with URI ${item.mediaUri}"
-                )
+            when (item.infoType) {
+                MediaInfoType.STREAM -> {
+                    val bundle = PlayerService.buildStreamCommandBundle(item, playWhenReady = true)
+                    mediaControllerManager.getController()?.sendCustomCommand(
+                        PlayerService.COMMAND_LOAD_STREAM_URI,
+                        bundle,
+                    )
+                    Log.d(
+                        MainActivity.TAG,
+                        "Sent command ${PlayerService.COMMAND_LOAD_STREAM_URI.customAction} with URI ${item.mediaUri}",
+                    )
+                }
+
+                MediaInfoType.PLAYLIST -> {
+                    val bundle = Bundle().apply {
+                        putString(PlayerService.KEY_PLAYLIST_URI, item.mediaUri)
+                        putBoolean(PlayerService.KEY_PLAY_WHEN_READY, true)
+                    }
+                    mediaControllerManager.getController()?.sendCustomCommand(
+                        PlayerService.COMMAND_LOAD_PLAYLIST_URI,
+                        bundle,
+                    )
+                    Log.d(
+                        MainActivity.TAG,
+                        "Sent command ${PlayerService.COMMAND_LOAD_PLAYLIST_URI.customAction} " +
+                            "with URI ${item.mediaUri}",
+                    )
+                }
+
+                MediaInfoType.CHANNEL -> Unit
             }
         },
         onEnqueue = { item ->
             Log.d(MainActivity.TAG, "Enqueuing from search results: ${item.mediaUri}")
             if (item.infoType == MediaInfoType.STREAM) {
-                val bundle = Bundle().apply {
-                    putString(PlayerService.KEY_URI, item.mediaUri)
-                }
+                val bundle = PlayerService.buildStreamCommandBundle(item)
                 mediaControllerManager.getController()?.sendCustomCommand(
                     PlayerService.COMMAND_ENQUEUE_URI,
-                    bundle
+                    bundle,
                 )
             }
         },
         onEnqueueNext = { item ->
             Log.d(MainActivity.TAG, "EnqueueNext: ${item.mediaUri}")
             if (item.infoType == MediaInfoType.STREAM) {
-                val bundle = Bundle().apply {
-                    putString(PlayerService.KEY_URI, item.mediaUri)
-                }
+                val bundle = PlayerService.buildStreamCommandBundle(item)
                 mediaControllerManager.getController()?.sendCustomCommand(
                     PlayerService.COMMAND_ENQUEUE_NEXT_URI,
-                    bundle
+                    bundle,
                 )
             }
         },

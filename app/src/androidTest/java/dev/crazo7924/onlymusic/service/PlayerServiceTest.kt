@@ -19,7 +19,9 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dev.crazo7924.onlymusic.MediaControllerManager
 import dev.crazo7924.onlymusic.TestRepositoryModule
+import dev.crazo7924.onlymusic.core.ArtistRef
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.toMediaListItem
 import dev.crazo7924.onlymusic.core.repository.PlaylistPage
 import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
 import dev.crazo7924.onlymusic.features.player.PlayerViewModel
@@ -505,5 +507,73 @@ class PlayerServiceTest {
         delay(3500.milliseconds)
 
         assertNotNull(savedItem)
+    }
+
+    @Test
+    fun testLoadStreamWithMetadata_SkipsLoadMediaUriAndPreservesArtists() = runMainTest {
+        val watchUri = "https://music.youtube.com/watch?v=jnXLjwBduvg"
+        val artists = listOf(
+            ArtistRef(id = "UC3rg3I7OgjcT8lqydbj4Geg", name = "The Plot In You"),
+            ArtistRef(id = "UCSvdCVniqK4gto1-Kg04Dmg", name = "Bad Omens"),
+        )
+        val item = MediaListItem(
+            id = "jnXLjwBduvg",
+            title = "FEEL NOTHING",
+            artist = "The Plot In You, Bad Omens",
+            infoType = MediaInfoType.STREAM,
+            thumbnailUri = "https://example.com/thumb.jpg",
+            mediaUri = watchUri,
+            duration = 217_000L,
+            artists = artists,
+        )
+        var loadMediaUriCalled = false
+        fakeMusicRepository.loadMediaUriLambda = {
+            loadMediaUriCalled = true
+            Result.failure(AssertionError("loadMediaUri should not be called when metadata is provided"))
+        }
+
+        val controller = awaitController()
+        val args = PlayerService.buildStreamCommandBundle(item, playWhenReady = false)
+        controller.sendCustomCommand(PlayerService.COMMAND_LOAD_STREAM_URI, args)
+
+        val transitioned = controller.awaitMediaItemTransition(watchUri)
+        assertTrue("Player should transition using provided metadata", transitioned)
+        assertEquals(false, loadMediaUriCalled)
+        val loaded = controller.currentMediaItem?.toMediaListItem()
+        assertNotNull(loaded)
+        assertEquals("jnXLjwBduvg", loaded?.id)
+        assertEquals(artists, loaded?.artists)
+    }
+
+    @Test
+    fun testEnqueueWithMetadata_SkipsLoadMediaUriAndPreservesArtists() = runMainTest {
+        val watchUri = "https://music.youtube.com/watch?v=metaEnqueue1"
+        val artists = listOf(ArtistRef(id = "UC_123", name = "Structured Artist"))
+        val item = MediaListItem(
+            id = "metaEnqueue1",
+            title = "Structured Song",
+            artist = "Structured Artist",
+            infoType = MediaInfoType.STREAM,
+            thumbnailUri = null,
+            mediaUri = watchUri,
+            duration = 150_000L,
+            artists = artists,
+        )
+        var loadMediaUriCalled = false
+        fakeMusicRepository.loadMediaUriLambda = {
+            loadMediaUriCalled = true
+            Result.failure(AssertionError("loadMediaUri should not be called when metadata is provided"))
+        }
+
+        val controller = awaitController()
+        val initialCount = controller.mediaItemCount
+        val args = PlayerService.buildStreamCommandBundle(item)
+        controller.sendCustomCommand(PlayerService.COMMAND_ENQUEUE_URI, args)
+
+        assertTrue(controller.awaitTimelineChange(initialCount + 1))
+        assertEquals(false, loadMediaUriCalled)
+        val enqueued = controller.getMediaItemAt(controller.mediaItemCount - 1).toMediaListItem()
+        assertEquals("metaEnqueue1", enqueued.id)
+        assertEquals(artists, enqueued.artists)
     }
 }
