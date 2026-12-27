@@ -32,6 +32,7 @@ hilt = "2.61"
 coil = "3.7.0"
 okhttp = "5.5.1"
 newpipeExtractor = "v0.27.2"
+nanojson = "e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"
 
 # Tooling
 desugarJdkLibs = "2.1.5"
@@ -86,6 +87,7 @@ androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplaye
 
 # NewPipe Extractor
 newpipe-extractor = { group = "com.github.TeamNewPipe", name = "NewPipeExtractor", version.ref = "newpipeExtractor" }
+nanojson = { group = "com.github.TeamNewPipe", name = "nanojson", version.ref = "nanojson" }
 desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_nio", version.ref = "desugarJdkLibs" }
 
 # Room

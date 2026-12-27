@@ -22,9 +22,14 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core)
     implementation(libs.newpipe.extractor)
+    implementation(libs.nanojson)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }
