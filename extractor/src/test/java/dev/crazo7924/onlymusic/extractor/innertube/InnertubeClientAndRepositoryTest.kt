@@ -11,7 +11,7 @@ import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.repository.PlaylistPage
 import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
-import dev.crazo7924.onlymusic.extractor.NewPipeMusicRepository
+import dev.crazo7924.onlymusic.extractor.YoutubeMusicRepository
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -34,12 +34,21 @@ import org.junit.Test
 
 class InnertubeClientAndRepositoryTest {
 
+    private lateinit var api: YoutubeMusicApi
+    private lateinit var streamResolver: YoutubeStreamResolver
+    private lateinit var suggestionsClient: YoutubeSuggestionsClient
+    private lateinit var repository: YoutubeMusicRepository
+
     @Before
     fun setUp() {
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         every { Log.e(any(), any()) } returns 0
         every { Log.w(any<String>(), any<String>()) } returns 0
+        api = mockk()
+        streamResolver = mockk()
+        suggestionsClient = mockk()
+        repository = YoutubeMusicRepository(api, streamResolver, suggestionsClient)
     }
 
     @After
@@ -72,9 +81,7 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun search_propagatesCancellationException() = runTest {
-        val api = mockk<YoutubeMusicApi>()
         every { api.searchSongs("test") } throws CancellationException("cancelled")
-        val repository = NewPipeMusicRepository(api, initializeNewPipe = false)
 
         val result = runCatching { repository.search("test").toList() }
 
@@ -82,10 +89,37 @@ class InnertubeClientAndRepositoryTest {
     }
 
     @Test
+    fun loadMediaUri_delegatesExtractedVideoIdToStreamResolver() = runTest {
+        val expected = MediaListItem(
+            id = "jnXLjwBduvg",
+            title = "FEEL NOTHING",
+            artist = "The Plot In You",
+            infoType = MediaInfoType.STREAM,
+            thumbnailUri = null,
+            mediaUri = "https://rr1.googlevideo.com/videoplayback?cpn=abc",
+            duration = 217_000L,
+        )
+        every { streamResolver.resolveStream("jnXLjwBduvg") } returns expected
+
+        val result = repository.loadMediaUri("https://music.youtube.com/watch?v=jnXLjwBduvg")
+
+        assertEquals(Result.success(expected), result)
+    }
+
+    @Test
+    fun loadMediaUri_propagatesCancellationException() = runTest {
+        every { streamResolver.resolveStream("jnXLjwBduvg") } throws CancellationException("cancelled")
+
+        val result = runCatching {
+            repository.loadMediaUri("https://music.youtube.com/watch?v=jnXLjwBduvg")
+        }
+
+        assertTrue(result.exceptionOrNull() is CancellationException)
+    }
+
+    @Test
     fun loadPlaylistUri_propagatesCancellationException() = runTest {
-        val api = mockk<YoutubeMusicApi>()
         every { api.loadPlaylist("PL123") } throws CancellationException("cancelled")
-        val repository = NewPipeMusicRepository(api, initializeNewPipe = false)
 
         val result = runCatching {
             repository.loadPlaylistUri("https://music.youtube.com/playlist?list=PL123")
@@ -96,9 +130,7 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun loadAutoPlaylistUri_propagatesCancellationException() = runTest {
-        val api = mockk<YoutubeMusicApi>()
         every { api.loadRadio("jnXLjwBduvg") } throws CancellationException("cancelled")
-        val repository = NewPipeMusicRepository(api, initializeNewPipe = false)
 
         val result = runCatching {
             repository.loadAutoPlaylistUri("https://music.youtube.com/watch?v=jnXLjwBduvg")
@@ -109,9 +141,6 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun loadMorePlaylistItems_rejectsUnsupportedPageState() = runTest {
-        val api = mockk<YoutubeMusicApi>()
-        val repository = NewPipeMusicRepository(api, initializeNewPipe = false)
-
         val result = repository.loadMorePlaylistItems(object : PlaylistPageState {})
 
         assertTrue(result.isFailure)
@@ -120,7 +149,6 @@ class InnertubeClientAndRepositoryTest {
 
     @Test
     fun loadMorePlaylistItems_delegatesToApi() = runTest {
-        val api = mockk<YoutubeMusicApi>()
         val state = InnertubePageState(
             endpoint = ContinuationEndpoint.NEXT,
             continuation = "tok",
@@ -141,10 +169,18 @@ class InnertubeClientAndRepositoryTest {
             ),
         )
         every { api.loadMore(state) } returns expected
-        val repository = NewPipeMusicRepository(api, initializeNewPipe = false)
 
         val result = repository.loadMorePlaylistItems(state)
 
         assertEquals(Result.success(expected), result)
+    }
+
+    @Test
+    fun getSearchSuggestions_delegatesToSuggestionsClient() = runTest {
+        every { suggestionsClient.getSuggestions("feel") } returns listOf("feel nothing")
+
+        val result = repository.getSearchSuggestions("feel")
+
+        assertEquals(Result.success(listOf("feel nothing")), result)
     }
 }

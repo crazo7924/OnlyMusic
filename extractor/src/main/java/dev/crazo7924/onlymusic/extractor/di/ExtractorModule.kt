@@ -11,7 +11,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.crazo7924.onlymusic.core.repository.MediaRepository
 import dev.crazo7924.onlymusic.core.repository.SearchRepository
-import dev.crazo7924.onlymusic.extractor.NewPipeMusicRepository
+import dev.crazo7924.onlymusic.extractor.YoutubeMusicRepository
 import javax.inject.Singleton
 
 @Module
@@ -21,12 +21,12 @@ abstract class ExtractorModule {
     @Binds
     @Singleton
     abstract fun bindMediaRepository(
-        newPipeMusicRepository: NewPipeMusicRepository,
+        youtubeMusicRepository: YoutubeMusicRepository,
     ): MediaRepository
 
     @Binds
     @Singleton
     abstract fun bindSearchRepository(
-        newPipeMusicRepository: NewPipeMusicRepository,
+        youtubeMusicRepository: YoutubeMusicRepository,
     ): SearchRepository
 }
