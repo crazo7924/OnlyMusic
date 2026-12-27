@@ -428,8 +428,10 @@ private fun MainSearchContent(
         searchUiState = searchUiState,
         onItemClicked = { item ->
             Log.d(MainActivity.TAG, "Item clicked from search results: ${item.mediaUri}")
+            val isPlaylist = item.infoType == InfoItem.InfoType.PLAYLIST
+            val uriKey = if (isPlaylist) PlayerService.KEY_PLAYLIST_URI else PlayerService.KEY_URI
             val bundle = Bundle().apply {
-                putString(PlayerService.KEY_URI, item.mediaUri)
+                putString(uriKey, item.mediaUri)
                 putBoolean(PlayerService.KEY_PLAY_WHEN_READY, true)
             }
             val command = when (item.infoType) {
