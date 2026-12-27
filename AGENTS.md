@@ -5,7 +5,7 @@ Keep this file free of machine-specific paths and ephemeral state.
 
 ## Project Overview
 
-- **App:** OnlyMusic — Android music player (Kotlin, Jetpack Compose, Material 3, Media3, Hilt, Room, NewPipeExtractor).
+- **App:** OnlyMusic — Android music player (Kotlin, Jetpack Compose, Material 3, Media3, Hilt, Room, OkHttp, nanojson).
 - **License:** AGPL-3.0-or-later. Include the SPDX header on new source/build files:
   ```kotlin
   /*
@@ -20,26 +20,27 @@ Keep this file free of machine-specific paths and ephemeral state.
 
 | Module | Role | Project Deps |
 | --- | --- | --- |
-| `:core` | Shared models (`MediaListItem`), repository contracts (`MediaRepository`, `SearchRepository`, `PlaylistPage`, `PlaylistPageState`), shared Compose theme & components | none |
+| `:core` | Shared models (`MediaListItem`, `ArtistRef`), repository contracts (`MediaRepository`, `SearchRepository`, `PlaylistPage`, `PlaylistPageState`), shared Compose theme & components | none |
 | `:data` | Room DB (`OnlyMusicDatabase`), DAOs, entities, `MusicRepository`, `CachingMusicRepository`, `QueueRepository`, `RecentsRepository`, `SearchHistoryRepository` | `:core` |
-| `:extractor` | NewPipeExtractor wrapper + blocking OkHttp (`DownloaderImpl`, `NewPipeMusicRepository`, `di/ExtractorModule`) | `:core` |
+| `:extractor` | Self-contained YouTube Music Innertube extractor + blocking OkHttp/nanojson (`YoutubeMusicRepository`, `DownloaderImpl`, `innertube/*`, `di/ExtractorModule`) | `:core` |
 | `:features:player` | Player UI, queue UI, and `PlayerViewModel` | `:core` |
 | `:features:search` | Search UI and `SearchViewModel` | `:core`, `:data` |
 | `:app` | Entry point, Hilt wiring, navigation, `PlayerService` (`MediaSessionService`), `YouTubeStreamUrlResolver`, `StreamUrlCache` | all modules |
 | `buildSrc` | Convention plugins (`onlymusic.android.application`, `onlymusic.android.library`), `AndroidConfig.kt`, `SigningConfig.kt` | — |
 
 Rules:
-- Keep NewPipeExtractor and OkHttp types encapsulated inside `:extractor`.
+- Keep OkHttp, `nanojson`, and Innertube/extractor types encapsulated inside `:extractor`.
 - Keep feature-specific logic out of `:core` and `:data` unless genuinely shared.
-- Repositories in `settings.gradle.kts` use `FAIL_ON_PROJECT_REPOS`; JitPack is scoped to `com.github.TeamNewPipe.*`.
+- Repositories in `settings.gradle.kts` use `FAIL_ON_PROJECT_REPOS`; JitPack is scoped to `com.github.TeamNewPipe.*` (used for `nanojson`).
 
 ## Key Architectural Invariants
 
-- **Stateless `MediaRepository` pagination:** `NewPipeMusicRepository` is a `@Singleton` and must not hold mutable paging state. `loadPlaylistUri`, `loadAutoPlaylistUri`, and `loadMorePlaylistItems(currentPageState)` are `suspend` functions returning `Result<PlaylistPage>` with an opaque `PlaylistPageState`. Active paging state lives in `PlayerCustomCommandHandler` (`AtomicReference<PlaylistPageState?>` in `app/.../service/PlayerService.kt`), using `compareAndSet` so stale in-flight pages are discarded after queue changes. `COMMAND_ENQUEUE_PLAYLIST_URI` leaves the active cursor unchanged; `COMMAND_ENQUEUE_RADIO` replaces it so load-more continues the mix; `processLoadStreamUri` clears it to `null`.
+- **Stateless `MediaRepository` pagination:** `YoutubeMusicRepository` is a `@Singleton` and must not hold mutable paging state. `loadPlaylistUri`, `loadAutoPlaylistUri`, and `loadMorePlaylistItems(currentPageState)` are `suspend` functions returning `Result<PlaylistPage>` with an opaque `PlaylistPageState` (`InnertubePageState`). Active paging state lives in `PlayerCustomCommandHandler` (`AtomicReference<PlaylistPageState?>` in `app/.../service/PlayerService.kt`), using `compareAndSet` so stale in-flight pages are discarded after queue changes. `COMMAND_ENQUEUE_PLAYLIST_URI` leaves the active cursor unchanged; `COMMAND_ENQUEUE_RADIO` replaces it so load-more continues the mix; `processLoadStreamUri` / `processLoadMediaItem` clears it to `null`.
+- **Structured artist metadata & command pass-through:** `WEB_REMIX` search, radio, and playlist responses provide `ArtistRef` entries with stable YouTube Music `browseId`s. `MainScreen` passes full `MediaListItem` metadata via `PlayerService.buildStreamCommandBundle` so `COMMAND_LOAD_STREAM_URI`, `COMMAND_ENQUEUE_URI`, and `COMMAND_ENQUEUE_NEXT_URI` skip `loadMediaUri()` and preserve `artists`; `loadMediaUri()` remains the fallback for bare URI intents/commands. `CachingMusicRepository` replaces `SongArtistCrossRef` links per song and deduplicates/backfills `Artist` rows by `browseId`.
 - **Delegation:** `CachingMusicRepository` delegates `MediaRepository` via `MediaRepository by mediaRepository`.
-- **Lazy stream URL resolution:** Search/playlist results carry watch-page URLs. `YouTubeStreamUrlResolver` (Media3 `ResolvingDataSource.Resolver` in `app/.../service/StreamUrlResolver.kt`) resolves direct playable URLs at playback time using `StreamUrlCache` (5-hour TTL).
-- **Blocking extractor calls & cancellation:** NewPipeExtractor and `DownloaderImpl` use blocking OkHttp on `Dispatchers.IO`. When wrapping them, rethrow `CancellationException` and catch `Exception` (not `Throwable`) so fatal JVM `Error`s propagate.
-- **Room migrations & schemas:** Checked-in schemas live in `data/schemas/dev.crazo7924.onlymusic.data.db.OnlyMusicDatabase/` (currently v1–v4). Any entity/DB change requires incrementing the DB version, writing a migration, and committing the exported schema JSON.
+- **Lazy stream URL resolution:** Search/playlist results carry watch-page URLs. `YouTubeStreamUrlResolver` (Media3 `ResolvingDataSource.Resolver` in `app/.../service/StreamUrlResolver.kt`) resolves direct playable URLs at playback time using `StreamUrlCache` (5-hour TTL) backed by `YoutubeStreamResolver` (`VISIONOS` client; descriptive audio `xtags`/protobuf, `jsoup`, and Rhino JS deciphering are intentionally omitted).
+- **Blocking extractor calls & cancellation:** `InnertubeClient`, `YoutubeStreamResolver`, and `YoutubeSuggestionsClient` use blocking OkHttp (via `DownloaderImpl.sharedHttpClient`) on `Dispatchers.IO`. When wrapping them, rethrow `CancellationException` and catch `Exception` (not `Throwable`) so fatal JVM `Error`s propagate.
+- **Room migrations & schemas:** Checked-in schemas live in `data/schemas/dev.crazo7924.onlymusic.data.db.OnlyMusicDatabase/` (currently v1–v5). Any entity/DB change requires incrementing the DB version, writing a migration, and committing the exported schema JSON.
 - **Hilt/Kotlin workaround:** `app/build.gradle.kts` keeps `ksp(libs.kotlin.metadataJvm)` to avoid Hilt metadata lag on newer Kotlin releases. Do not remove without verifying Hilt KSP builds.
 
 ## Build, Lint & Test Commands
@@ -60,7 +61,7 @@ Notes:
 
 ## Testing Conventions
 
-- Never rely on live YouTube/NewPipe network calls in unit or instrumented tests; use fakes or mocks.
+- Never rely on live YouTube/Innertube network calls in unit or instrumented tests; use canned JSON fixtures, fakes, or mocks.
 - `:app` instrumented tests run under `HiltTestRunner` and install `TestRepositoryModule` (replacing `RepositoryModule` and `ExtractorModule`) with `FakeMusicRepository`.
 - Keep unit tests in `<module>/src/test/` and UI/service tests in `<module>/src/androidTest/`.
 

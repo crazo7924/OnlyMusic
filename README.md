@@ -7,11 +7,12 @@ OnlyMusic is a modern Android music player built with Jetpack Compose. It provid
 ## Features
 
 - Modern, responsive UI built with Jetpack Compose
-- Fast song search
+- Fast song search with suggestions
 - Direct playback from search results
 - Song radio for continuously playing related tracks
 - Long-press actions for additional song options
-- Integration with the [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor)
+- Self-contained YouTube Music Innertube extractor (`:extractor`) using OkHttp and `nanojson`
+- Structured multi-artist metadata with stable YouTube Music `browseId`s
 - Lightweight architecture designed for future extensibility
 - Smooth animations and a simple user experience
 
@@ -75,7 +76,7 @@ The generated APK can be found in the appropriate `app/build/outputs/apk/` direc
 
 ## Playback and content sources
 
-OnlyMusic uses the NewPipe Extractor library to retrieve information and playback data from supported third-party services.
+OnlyMusic includes a minimal, self-contained `:extractor` module built on OkHttp and `nanojson` (with portions adapted from [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor); see [extractor/THIRD_PARTY_NOTICES.md](extractor/THIRD_PARTY_NOTICES.md)). It queries YouTube Music's `WEB_REMIX` Innertube API for search, playlists, and radio mixes, and resolves direct playback URLs via the `VISIONOS` client endpoint.
 
 OnlyMusic does not host or distribute the audio content itself. Content availability and playback reliability may depend on:
 
@@ -83,9 +84,8 @@ OnlyMusic does not host or distribute the audio content itself. Content availabi
 - Network connectivity
 - Changes to upstream APIs or website behavior
 - Regional availability
-- The version of the extractor library
 
-Playback may stop working temporarily when an upstream service changes its implementation. Updating the extractor dependency or the application may be required in such cases.
+Playback may stop working temporarily when an upstream service changes its implementation. Updating the `:extractor` module or the application may be required in such cases.
 
 Users are responsible for complying with the terms of service, copyright laws, and other applicable regulations in their jurisdiction.
 
@@ -114,7 +114,7 @@ Try the following:
 
 ### JitPack dependency resolution fails
 
-If a dependency hosted on JitPack cannot be resolved:
+If a dependency hosted on JitPack (`com.github.TeamNewPipe:nanojson`) cannot be resolved:
 
 - Check your internet connection.
 - Confirm that the required repository is included in the project's Gradle configuration.
@@ -139,18 +139,17 @@ The roadmap is subject to change as development continues.
 
 ## Acknowledgements
 
-- [TeamNewPipe](https://github.com/TeamNewPipe) for the NewPipe Extractor library
-- [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) for its content-extraction functionality
+- [TeamNewPipe](https://github.com/TeamNewPipe) for `nanojson` and [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), from which parts of `:extractor` were adapted (see [extractor/THIRD_PARTY_NOTICES.md](extractor/THIRD_PARTY_NOTICES.md))
 - [Jetpack Compose](https://developer.android.com/compose) for the modern Android UI toolkit
 - The Android and open-source communities
 
 ## Legal notice
 
-OnlyMusic is an independent project and is not affiliated with or endorsed by the services accessed through the NewPipe Extractor library.
+OnlyMusic is an independent project and is not affiliated with or endorsed by the services accessed through its `:extractor` module.
 
 OnlyMusic does not host third-party content. Users are responsible for how they use the application and for ensuring that their use complies with applicable laws, copyright requirements, and the terms of service of any third-party service.
 
-For information about the NewPipe Extractor license and usage requirements, refer to its [official repository](https://github.com/TeamNewPipe/NewPipeExtractor).
+For third-party attribution and license details for code adapted in `:extractor`, see [extractor/THIRD_PARTY_NOTICES.md](extractor/THIRD_PARTY_NOTICES.md).
 
 ## License
 
