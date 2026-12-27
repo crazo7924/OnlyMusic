@@ -7,6 +7,7 @@ on:
       - 'app/**'
       - 'core/**'
       - 'data/**'
+      - 'extractor/**'
       - 'features/player/**'
       - 'features/search/**'
       - '.github/workflows/**'
@@ -34,6 +35,7 @@ jobs:
     outputs:
       core: ${{ steps.changed-modules.outputs.core }}
       data: ${{ steps.changed-modules.outputs.data }}
+      extractor: ${{ steps.changed-modules.outputs.extractor }}
       player: ${{ steps.changed-modules.outputs.player }}
       search: ${{ steps.changed-modules.outputs.search }}
       app: ${{ steps.changed-modules.outputs.app }}
@@ -55,6 +57,7 @@ jobs:
         run: |
           run_core=false
           run_data=false
+          run_extractor=false
           run_player=false
           run_search=false
           run_app=false
@@ -88,6 +91,9 @@ jobs:
               data/*)
                 run_data=true
                 ;;
+              extractor/*)
+                run_extractor=true
+                ;;
               features/player/*)
                 run_player=true
                 ;;
@@ -111,6 +117,7 @@ jobs:
           if [[ "$global_change" == true ]]; then
             run_core=true
             run_data=true
+            run_extractor=true
             run_player=true
             run_search=true
             run_app=true
@@ -118,6 +125,7 @@ jobs:
 
           if [[ "$run_core" == true ]]; then
             run_data=true
+            run_extractor=true
             run_player=true
             run_search=true
             run_app=true
@@ -127,18 +135,19 @@ jobs:
             run_search=true
             run_app=true
           fi
-          if [[ "$run_player" == true || "$run_search" == true ]]; then
+          if [[ "$run_extractor" == true || "$run_player" == true || "$run_search" == true ]]; then
             run_app=true
           fi
 
           any_module=false
-          if [[ "$run_core" == true || "$run_data" == true || "$run_player" == true || "$run_search" == true || "$run_app" == true ]]; then
+          if [[ "$run_core" == true || "$run_data" == true || "$run_extractor" == true || "$run_player" == true || "$run_search" == true || "$run_app" == true ]]; then
             any_module=true
           fi
 
           {
             printf 'core=%s\n' "$run_core"
             printf 'data=%s\n' "$run_data"
+            printf 'extractor=%s\n' "$run_extractor"
             printf 'player=%s\n' "$run_player"
             printf 'search=%s\n' "$run_search"
             printf 'app=%s\n' "$run_app"
@@ -204,6 +213,10 @@ jobs:
       - name: Test data
         if: needs.detect-changes.outputs.data == 'true'
         run: ./gradlew :data:testDebugUnitTest --continue
+
+      - name: Test extractor
+        if: needs.detect-changes.outputs.extractor == 'true'
+        run: ./gradlew :extractor:testDebugUnitTest --continue
 
       - name: Test player feature
         if: needs.detect-changes.outputs.player == 'true'
