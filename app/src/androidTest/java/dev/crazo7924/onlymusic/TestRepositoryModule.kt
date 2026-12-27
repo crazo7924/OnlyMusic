@@ -10,14 +10,15 @@ import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.data.di.RepositoryModule
-import dev.crazo7924.onlymusic.data.repository.MediaRepository
 import dev.crazo7924.onlymusic.data.repository.MusicRepository
 import dev.crazo7924.onlymusic.data.repository.QueueRepository
 import dev.crazo7924.onlymusic.data.repository.RecentsRepository
 import dev.crazo7924.onlymusic.data.repository.SavedQueueState
 import dev.crazo7924.onlymusic.data.repository.SearchHistoryRepository
-import dev.crazo7924.onlymusic.data.repository.SearchRepository
+import dev.crazo7924.onlymusic.extractor.di.ExtractorModule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Singleton
@@ -86,7 +87,7 @@ class FakeMusicRepository : MusicRepository {
 @Module
 @TestInstallIn(
     components = [SingletonComponent::class],
-    replaces = [RepositoryModule::class]
+    replaces = [RepositoryModule::class, ExtractorModule::class]
 )
 object TestRepositoryModule {
     val fakeMusicRepository = FakeMusicRepository()

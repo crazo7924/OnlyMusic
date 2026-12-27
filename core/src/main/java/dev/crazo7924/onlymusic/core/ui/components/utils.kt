@@ -6,7 +6,6 @@
 package dev.crazo7924.onlymusic.core.ui.components
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
@@ -22,19 +21,14 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import org.schabi.newpipe.extractor.InfoItem
+import dev.crazo7924.onlymusic.core.MediaInfoType
 
 @Composable
-fun iconForInfoType(infoType: InfoItem.InfoType, intrinsicSize: Size? = null): Painter {
+fun iconForInfoType(infoType: MediaInfoType, intrinsicSize: Size? = null): Painter {
     val vector = when (infoType) {
-        // Song
-        InfoItem.InfoType.STREAM -> Icons.Rounded.MusicNote
-        // Album / Playlist
-        InfoItem.InfoType.PLAYLIST -> Icons.AutoMirrored.Rounded.List
-        // Artist or Channel
-        InfoItem.InfoType.CHANNEL -> Icons.Rounded.Person
-        // Comment (unused in here but kept for exhaustive branching)
-        InfoItem.InfoType.COMMENT -> Icons.AutoMirrored.Rounded.Comment
+        MediaInfoType.STREAM -> Icons.Rounded.MusicNote
+        MediaInfoType.PLAYLIST -> Icons.AutoMirrored.Rounded.List
+        MediaInfoType.CHANNEL -> Icons.Rounded.Person
     }
     val vectorPainter = rememberVectorPainter(vector)
     val tintColor = MaterialTheme.colorScheme.primary

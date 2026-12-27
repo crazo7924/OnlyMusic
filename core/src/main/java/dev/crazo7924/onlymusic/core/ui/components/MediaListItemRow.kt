@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.R
-import org.schabi.newpipe.extractor.InfoItem
 
 @Suppress("FunctionNaming")
 @Composable
@@ -48,7 +48,7 @@ fun MediaListItemRow(
     title: String?,
     artist: String?,
     thumbnailUri: Any?,
-    infoType: InfoItem.InfoType,
+    infoType: MediaInfoType,
     modifier: Modifier = Modifier,
     imageSize: Dp = 64.dp,
     trailingContent: (@Composable () -> Unit)? = null,

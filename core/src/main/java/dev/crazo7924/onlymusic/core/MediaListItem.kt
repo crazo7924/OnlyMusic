@@ -8,14 +8,19 @@ package dev.crazo7924.onlymusic.core
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import org.schabi.newpipe.extractor.InfoItem
 import java.net.URI
+
+enum class MediaInfoType {
+    STREAM,
+    PLAYLIST,
+    CHANNEL,
+}
 
 data class MediaListItem(
     val id: String,
     val title: String?,
     val artist: String? = null,
-    val infoType: InfoItem.InfoType,
+    val infoType: MediaInfoType,
     val thumbnailUri: String?,
     val mediaUri: String? = null,
     val duration: Long? = 0L,
@@ -39,7 +44,7 @@ fun MediaItem.toMediaListItem(): MediaListItem {
         id = this.mediaId,
         title = this.mediaMetadata.title?.toString(),
         artist = this.mediaMetadata.artist?.toString(),
-        infoType = InfoItem.InfoType.STREAM,
+        infoType = MediaInfoType.STREAM,
         thumbnailUri = this.mediaMetadata.artworkUri?.toString(),
         mediaUri = this.localConfiguration?.uri?.toString(),
         duration = this.mediaMetadata.durationMs

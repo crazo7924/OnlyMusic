@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2026 Bharat Dev Burman
  */
 
-package dev.crazo7924.onlymusic.data.repository
+package dev.crazo7924.onlymusic.core.repository
 
 import dev.crazo7924.onlymusic.core.MediaListItem
 import kotlinx.coroutines.flow.Flow

@@ -113,6 +113,7 @@ dependencies {
 
     implementation(project(":core"))
     implementation(project(":data"))
+    implementation(project(":extractor"))
     implementation(project(":features:player"))
     implementation(project(":features:search"))
     implementation(libs.androidx.activity)

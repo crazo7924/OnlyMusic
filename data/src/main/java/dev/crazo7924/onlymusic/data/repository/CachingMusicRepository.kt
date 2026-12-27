@@ -8,6 +8,8 @@ package dev.crazo7924.onlymusic.data.repository
 import android.util.Log
 import androidx.room.withTransaction
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.core.ytMusicUri
 import dev.crazo7924.onlymusic.data.db.Artist
 import dev.crazo7924.onlymusic.data.db.ArtistDao

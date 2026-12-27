@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2026 Bharat Dev Burman
  */
 
-package dev.crazo7924.onlymusic.core
+package dev.crazo7924.onlymusic.extractor
 
 import okhttp3.OkHttpClient
 import okhttp3.Request.Builder
@@ -16,14 +16,14 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-private const val READ_TIMEOUT = 30L
+private const val CONNECT_TIMEOUT_SECONDS = 15L
+private const val READ_TIMEOUT_SECONDS = 30L
+private const val WRITE_TIMEOUT_SECONDS = 15L
 
 // source: https://github.com/TeamNewPipe/NewPipe/blob/7cecda5713c3a9c493f7fbc0bc74f61483954a95/app/src/main/java/org/schabi/newpipe/DownloaderImpl.java
 object DownloaderImpl : Downloader() {
 
-    // Cookies are constant, precompute the string to avoid unnecessary allocations and iteration
     private val precomputedCookies = buildString {
-        // Re-captcha cookie is always added
         append(RECAPTCHA_COOKIES_KEY).append("=")
         append("; ")
         append(YOUTUBE_RESTRICTED_MODE_COOKIE_KEY).append("=").append(YOUTUBE_RESTRICTED_MODE_COOKIE)
@@ -31,14 +31,10 @@ object DownloaderImpl : Downloader() {
 
     private val client: OkHttpClient = OkHttpClient.Builder()
         .retryOnConnectionFailure(true)
-        .readTimeout(
-            READ_TIMEOUT,
-            TimeUnit.SECONDS
-        ).build()
-
-    private fun getCookies(): String {
-        return precomputedCookies
-    }
+        .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
 
     @Throws(IOException::class, ReCaptchaException::class)
     override fun execute(request: Request): Response {
@@ -47,28 +43,21 @@ object DownloaderImpl : Downloader() {
         val headers: MutableMap<String, MutableList<String>> = request.headers()
         val dataToSend: ByteArray? = request.dataToSend()
 
-        var requestBody: RequestBody? = null
-        if (dataToSend != null) {
-            requestBody = dataToSend.toRequestBody()
-        }
+        val requestBody: RequestBody? = dataToSend?.toRequestBody()
 
         val requestBuilder: Builder = Builder()
             .method(httpMethod, requestBody)
             .url(url)
             .addHeader("User-Agent", USER_AGENT)
 
-        val cookies = getCookies()
-        if (cookies.isNotEmpty()) {
-            requestBuilder.addHeader("Cookie", cookies)
+        if (precomputedCookies.isNotEmpty()) {
+            requestBuilder.addHeader("Cookie", precomputedCookies)
         }
 
         for ((headerName, headerValueList) in headers) {
             requestBuilder.removeHeader(headerName)
             for (i in headerValueList.indices) {
-                requestBuilder.addHeader(
-                    headerName,
-                    headerValueList[i]
-                )
+                requestBuilder.addHeader(headerName, headerValueList[i])
             }
         }
 
@@ -76,10 +65,7 @@ object DownloaderImpl : Downloader() {
             if (response.code == TOO_MANY_REQUESTS) {
                 throw ReCaptchaException("reCaptcha Challenge requested", url)
             }
-            var responseBodyToReturn: String? = null
-            response.body.use { body ->
-                responseBodyToReturn = body?.string()
-            }
+            val responseBodyToReturn = response.body.string()
             val latestUrl: String = response.request.url.toString()
             return Response(
                 response.code,

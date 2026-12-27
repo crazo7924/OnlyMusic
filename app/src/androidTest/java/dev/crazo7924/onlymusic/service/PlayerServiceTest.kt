@@ -35,7 +35,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.extractor.InfoItem
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
@@ -100,7 +100,7 @@ class PlayerServiceTest {
         id = UUID.randomUUID().toString(),
         title = title,
         artist = artist,
-        infoType = InfoItem.InfoType.STREAM,
+        infoType = MediaInfoType.STREAM,
         thumbnailUri = "https://example.com/thumb.jpg",
         mediaUri = mediaUri,
         duration = 180000L,

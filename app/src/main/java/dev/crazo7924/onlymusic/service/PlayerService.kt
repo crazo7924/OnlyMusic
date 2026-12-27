@@ -34,7 +34,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.toMediaItem
 import dev.crazo7924.onlymusic.core.toMediaListItem
-import dev.crazo7924.onlymusic.data.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
 import dev.crazo7924.onlymusic.data.repository.QueueRepository
 import dev.crazo7924.onlymusic.data.repository.RecentsRepository
 import dev.crazo7924.onlymusic.ui.main.MainActivity

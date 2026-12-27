@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.media3.session.MediaController
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.features.player.ui.QueueUI
 import dev.crazo7924.onlymusic.service.PlayerService
@@ -20,7 +21,6 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.junit.Rule
 import org.junit.Test
-import org.schabi.newpipe.extractor.InfoItem
 
 class QueuePaginationTest {
 
@@ -40,7 +40,7 @@ class QueuePaginationTest {
                 id = i.toString(),
                 title = "Song $i",
                 artist = "Artist $i",
-                infoType = InfoItem.InfoType.STREAM,
+                infoType = MediaInfoType.STREAM,
                 thumbnailUri = null,
                 mediaUri = null
             )

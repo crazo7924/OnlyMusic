@@ -3,12 +3,14 @@
  * SPDX-FileCopyrightText: 2026 Bharat Dev Burman
  */
 
-package dev.crazo7924.onlymusic.data.repository
+package dev.crazo7924.onlymusic.extractor
 
 import android.util.Log
 import androidx.core.net.toUri
-import dev.crazo7924.onlymusic.core.DownloaderImpl
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -122,7 +124,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
                             id = extractVideoId(loaded.url),
                             title = loaded.name,
                             artist = loaded.uploaderName.substringBefore(" - "),
-                            infoType = InfoType.STREAM,
+                            infoType = MediaInfoType.STREAM,
                             thumbnailUri = selectBestThumbnail(loaded.thumbnails),
                             mediaUri = mediaUri,
                             duration = loaded.length.coerceAtLeast(0L) * MILLIS_PER_SECOND
@@ -218,11 +220,17 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
         id = extractVideoId(url),
         title = name,
         artist = uploaderName,
-        infoType = infoType,
+        infoType = infoType.toMediaInfoType(),
         thumbnailUri = selectBestThumbnail(thumbnails),
         mediaUri = url, // watch page URL; resolved lazily at playback time
         duration = duration.coerceAtLeast(0L) * MILLIS_PER_SECOND,
     )
+
+    private fun InfoType.toMediaInfoType(): MediaInfoType = when (this) {
+        InfoType.PLAYLIST -> MediaInfoType.PLAYLIST
+        InfoType.CHANNEL -> MediaInfoType.CHANNEL
+        else -> MediaInfoType.STREAM
+    }
 
     override suspend fun getSearchSuggestions(query: String): Result<List<String>> =
         withContext(Dispatchers.IO) {

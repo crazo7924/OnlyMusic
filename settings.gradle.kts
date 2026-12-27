@@ -42,5 +42,6 @@ rootProject.name = "OnlyMusic"
 include(":app")
 include(":core")
 include(":data")
+include(":extractor")
 include(":features:player")
 include(":features:search")

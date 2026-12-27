@@ -66,10 +66,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.ui.components.MediaListItemRow
 import dev.crazo7924.onlymusic.features.player.R
-import org.schabi.newpipe.extractor.InfoItem
 
 private const val LOAD_MORE_THRESHOLD = 5
 private const val ITEM_IMAGE_SIZE_PLAYING = 80
@@ -509,7 +509,7 @@ private fun QueuePreview() {
             MediaListItem(
                 title = "Song 1",
                 artist = "Artist 1",
-                infoType = InfoItem.InfoType.STREAM,
+                infoType = MediaInfoType.STREAM,
                 thumbnailUri = null,
                 mediaUri = null,
                 id = "1"
@@ -517,7 +517,7 @@ private fun QueuePreview() {
             MediaListItem(
                 title = "Playlist 1",
                 artist = "Artist 2",
-                infoType = InfoItem.InfoType.PLAYLIST,
+                infoType = MediaInfoType.PLAYLIST,
                 thumbnailUri = null,
                 mediaUri = null,
                 id = "2"
@@ -525,7 +525,7 @@ private fun QueuePreview() {
             MediaListItem(
                 title = "Channel 1",
                 artist = "Artist 3",
-                infoType = InfoItem.InfoType.CHANNEL,
+                infoType = MediaInfoType.CHANNEL,
                 thumbnailUri = null,
                 mediaUri = null,
                 id = "3"
