@@ -26,7 +26,7 @@ internal class InnertubeClient(
     private val language: String = DEFAULT_LANGUAGE,
     private val country: String = DEFAULT_COUNTRY,
 ) {
-    fun post(endpoint: String, body: JsonObject): JsonObject {
+    suspend fun post(endpoint: String, body: JsonObject): JsonObject {
         val payload = JsonObject().apply {
             put("context", buildWebRemixContext())
             body.forEach { (key, value) -> put(key, value) }
@@ -41,22 +41,11 @@ internal class InnertubeClient(
             .addHeader("Referer", "$MUSIC_ORIGIN/")
             .build()
 
-        httpClient.newCall(request).execute().use { response ->
-            if (response.code == HTTP_TOO_MANY_REQUESTS) {
-                throw InnertubeException("Rate limited (HTTP 429) on $endpoint", response.code)
-            }
-            if (!response.isSuccessful) {
-                throw InnertubeException(
-                    "Innertube request to $endpoint failed: HTTP ${response.code} ${response.message}",
-                    response.code,
-                )
-            }
-            val rawBody = response.body.string()
-            return try {
-                JsonParser.`object`().from(rawBody)
-            } catch (e: Exception) {
-                throw InnertubeException("Failed to parse JSON response from $endpoint", response.code, e)
-            }
+        val rawBody = httpClient.executeForBody(request, endpoint)
+        return try {
+            JsonParser.`object`().from(rawBody)
+        } catch (e: Exception) {
+            throw InnertubeException("Failed to parse JSON response from $endpoint", cause = e)
         }
     }
 
@@ -80,7 +69,6 @@ internal class InnertubeClient(
         private const val DEFAULT_LANGUAGE = "en"
         private const val DEFAULT_COUNTRY = "US"
         private const val JSON_CONTENT_TYPE = "application/json"
-        private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0"
         private val JSON_MEDIA_TYPE = JSON_CONTENT_TYPE.toMediaType()

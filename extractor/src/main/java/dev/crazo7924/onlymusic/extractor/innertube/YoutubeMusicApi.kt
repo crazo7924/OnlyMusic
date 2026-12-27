@@ -12,7 +12,7 @@ import dev.crazo7924.onlymusic.core.repository.PlaylistPage
 internal class YoutubeMusicApi(
     private val client: InnertubeClient,
 ) {
-    fun searchSongs(query: String): List<MediaListItem> {
+    suspend fun searchSongs(query: String): List<MediaListItem> {
         val body = JsonObject().apply {
             put("query", query)
             put("params", SEARCH_SONGS_PARAMS)
@@ -20,7 +20,7 @@ internal class YoutubeMusicApi(
         return InnertubeParsers.parseSearchSongs(client.post(ENDPOINT_SEARCH, body))
     }
 
-    fun loadRadio(videoId: String): PlaylistPage {
+    suspend fun loadRadio(videoId: String): PlaylistPage {
         val playlistId = "$RADIO_PLAYLIST_PREFIX$videoId"
         val body = JsonObject().apply {
             put("videoId", videoId)
@@ -33,7 +33,7 @@ internal class YoutubeMusicApi(
         )
     }
 
-    fun loadPlaylist(playlistId: String): PlaylistPage {
+    suspend fun loadPlaylist(playlistId: String): PlaylistPage {
         val browseId = if (playlistId.startsWith(BROWSE_PLAYLIST_PREFIX)) {
             playlistId
         } else {
@@ -48,7 +48,7 @@ internal class YoutubeMusicApi(
         )
     }
 
-    fun loadMore(pageState: InnertubePageState): PlaylistPage {
+    suspend fun loadMore(pageState: InnertubePageState): PlaylistPage {
         val body = JsonObject().apply {
             put("continuation", pageState.continuation)
         }

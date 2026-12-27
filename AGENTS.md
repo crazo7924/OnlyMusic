@@ -22,7 +22,7 @@ Keep this file free of machine-specific paths and ephemeral state.
 | --- | --- | --- |
 | `:core` | Shared models (`MediaListItem`, `ArtistRef`), repository contracts (`MediaRepository`, `SearchRepository`, `PlaylistPage`, `PlaylistPageState`), shared Compose theme & components | none |
 | `:data` | Room DB (`OnlyMusicDatabase`), DAOs, entities, `MusicRepository`, `CachingMusicRepository`, `QueueRepository`, `RecentsRepository`, `SearchHistoryRepository` | `:core` |
-| `:extractor` | Self-contained YouTube Music Innertube extractor + blocking OkHttp/nanojson (`YoutubeMusicRepository`, `DownloaderImpl`, `innertube/*`, `di/ExtractorModule`) | `:core` |
+| `:extractor` | Self-contained YouTube Music Innertube extractor + cancellable suspending OkHttp/nanojson (`YoutubeMusicRepository`, `DownloaderImpl`, `innertube/*`, `di/ExtractorModule`) | `:core` |
 | `:features:player` | Player UI, queue UI, and `PlayerViewModel` | `:core` |
 | `:features:search` | Search UI and `SearchViewModel` | `:core`, `:data` |
 | `:app` | Entry point, Hilt wiring, navigation, `PlayerService` (`MediaSessionService`), `YouTubeStreamUrlResolver`, `StreamUrlCache` | all modules |
@@ -39,7 +39,7 @@ Rules:
 - **Structured artist metadata & command pass-through:** `WEB_REMIX` search, radio, and playlist responses provide `ArtistRef` entries with stable YouTube Music `browseId`s. `MainScreen` passes full `MediaListItem` metadata via `PlayerService.buildStreamCommandBundle` so `COMMAND_LOAD_STREAM_URI`, `COMMAND_ENQUEUE_URI`, and `COMMAND_ENQUEUE_NEXT_URI` skip `loadMediaUri()` and preserve `artists`; `loadMediaUri()` remains the fallback for bare URI intents/commands. `CachingMusicRepository` replaces `SongArtistCrossRef` links per song and deduplicates/backfills `Artist` rows by `browseId`.
 - **Delegation:** `CachingMusicRepository` delegates `MediaRepository` via `MediaRepository by mediaRepository`.
 - **Lazy stream URL resolution:** Search/playlist results carry watch-page URLs. `YouTubeStreamUrlResolver` (Media3 `ResolvingDataSource.Resolver` in `app/.../service/StreamUrlResolver.kt`) resolves direct playable URLs at playback time using `StreamUrlCache` (5-hour TTL) backed by `YoutubeStreamResolver` (`VISIONOS` client; descriptive audio `xtags`/protobuf, `jsoup`, and Rhino JS deciphering are intentionally omitted).
-- **Blocking extractor calls & cancellation:** `InnertubeClient`, `YoutubeStreamResolver`, and `YoutubeSuggestionsClient` use blocking OkHttp (via `DownloaderImpl.sharedHttpClient`) on `Dispatchers.IO`. When wrapping them, rethrow `CancellationException` and catch `Exception` (not `Throwable`) so fatal JVM `Error`s propagate.
+- **Suspending extractor calls & cancellation:** `InnertubeClient`, `YoutubeStreamResolver`, and `YoutubeSuggestionsClient` perform network I/O via `OkHttpClient.executeCancellable` (`enqueue` + `suspendCancellableCoroutine`, cancelling the OkHttp `Call` on coroutine cancellation) and read response bodies on `Dispatchers.IO`. When wrapping them, rethrow `CancellationException` and catch `Exception` (not `Throwable`) so fatal JVM `Error`s propagate.
 - **Room migrations & schemas:** Checked-in schemas live in `data/schemas/dev.crazo7924.onlymusic.data.db.OnlyMusicDatabase/` (currently v1–v5). Any entity/DB change requires incrementing the DB version, writing a migration, and committing the exported schema JSON.
 - **Hilt/Kotlin workaround:** `app/build.gradle.kts` keeps `ksp(libs.kotlin.metadataJvm)` to avoid Hilt metadata lag on newer Kotlin releases. Do not remove without verifying Hilt KSP builds.
 
