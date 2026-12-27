@@ -369,20 +369,9 @@ private fun PlayerPage(
     PlayerUI(
         playerUiState = playerUiState,
         onSeekTo = { position ->
-            val controller = mediaControllerManager.getController()
-            val percentage = if (position > 0) {
-                controller?.duration?.let { position / it } ?: 0F
-            } else {
-                0F
-            }
-            Log.d(MainActivity.TAG, "Perform seek to percentage: $percentage")
-            val bundle = Bundle().apply {
-                putFloat(PlayerService.KEY_PERCENTAGE, percentage)
-            }
-            controller?.sendCustomCommand(
-                PlayerService.COMMAND_SEEK_TO_PERCENTAGE,
-                bundle
-            )
+            val positionMs = position.toLong().coerceAtLeast(0L)
+            Log.d(MainActivity.TAG, "Perform seek to: $positionMs ms")
+            mediaControllerManager.getController()?.seekTo(positionMs)
         },
         onPlayPause = { togglePlayback(mediaControllerManager, playerUiState) },
         onPlayNext = {

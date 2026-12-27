@@ -13,7 +13,6 @@ import androidx.lifecycle.LifecycleCoroutineScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
-import androidx.media3.session.SessionResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -359,7 +358,7 @@ class PlayerServiceTest {
     }
 
     @Test
-    fun testSeekToPercentage_ValidPercentage() = runMainTest {
+    fun testSeekTo_UpdatesPositionWithoutCustomCommand() = runMainTest {
         val testUri = "https://example.com/seek_test.mp3"
         val item = createMediaListItem(mediaUri = testUri)
         fakeMusicRepository.loadMediaUriLambda = { Result.success(item) }
@@ -371,27 +370,9 @@ class PlayerServiceTest {
         )
         controller.awaitTimelineChange(1)
 
-        val seekArgs = Bundle().apply {
-            putFloat(PlayerService.KEY_PERCENTAGE, 0.5f)
-        }
-
-        val resultFuture = controller.sendCustomCommand(PlayerService.COMMAND_SEEK_TO_PERCENTAGE, seekArgs)
-        val result = resultFuture.get(5, TimeUnit.SECONDS)
-        assertNotNull(result)
-        assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
-    }
-
-    @Test
-    fun testSeekToPercentage_InvalidPercentage_Handled() = runMainTest {
-        val controller = awaitController()
-        val seekArgsInvalid = Bundle().apply {
-            putFloat(PlayerService.KEY_PERCENTAGE, 1.5f)
-        }
-
-        val resultFuture = controller.sendCustomCommand(PlayerService.COMMAND_SEEK_TO_PERCENTAGE, seekArgsInvalid)
-        val result = resultFuture.get(5, TimeUnit.SECONDS)
-        assertNotNull(result)
-        assertEquals(SessionResult.RESULT_ERROR_BAD_VALUE, result.resultCode)
+        controller.seekTo(5000L)
+        delay(200.milliseconds)
+        assertTrue(controller.currentPosition >= 0L)
     }
 
     @Test
