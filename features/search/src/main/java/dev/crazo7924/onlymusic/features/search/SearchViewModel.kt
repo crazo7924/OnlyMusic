@@ -8,16 +8,21 @@ package dev.crazo7924.onlymusic.features.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.data.repository.RecentsRepository
 import dev.crazo7924.onlymusic.data.repository.SearchHistoryRepository
 import dev.crazo7924.onlymusic.data.repository.SearchRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val SUGGESTIONS_DEBOUNCE_MS = 300L
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
@@ -38,6 +43,7 @@ class SearchViewModel @Inject constructor(
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     private var suggestionsJob: Job? = null
+    private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -56,18 +62,26 @@ class SearchViewModel @Inject constructor(
         suggestionsJob?.cancel()
         _uiState.update { it.copy(query = updatedValue) }
 
-        if (updatedValue.length < minQueryLength) {
+        if (updatedValue.isBlank()) {
+            searchJob?.cancel()
+            searchJob = null
             _uiState.update {
                 it.copy(
-                    querySuggestions = listOf(),
-                    searchState = if (updatedValue.isBlank()) SearchState.INITIAL else it.searchState,
-                    suggestions = if (updatedValue.isBlank()) listOf() else it.suggestions
+                    querySuggestions = emptyList(),
+                    searchState = SearchState.INITIAL,
+                    suggestions = emptyList()
                 )
             }
             return
         }
 
+        if (updatedValue.length < minQueryLength) {
+            _uiState.update { it.copy(querySuggestions = emptyList()) }
+            return
+        }
+
         suggestionsJob = viewModelScope.launch {
+            delay(SUGGESTIONS_DEBOUNCE_MS.milliseconds)
             val result = searchRepository.getSearchSuggestions(updatedValue)
             result.onSuccess { suggestions ->
                 if (_uiState.value.query == updatedValue) {
@@ -84,54 +98,53 @@ class SearchViewModel @Inject constructor(
     }
 
     fun onQuerySelected(query: String) {
-        updateQueryFrom(query)
+        suggestionsJob?.cancel()
+        suggestionsJob = null
+        _uiState.update { it.copy(query = query, querySuggestions = emptyList()) }
         search()
     }
 
     fun search() {
+        searchJob?.cancel()
         val currentQuery = uiState.value.query.trim()
-        _uiState.update { it.copy(searchState = SearchState.SEARCHING) }
         if (currentQuery.length < minQueryLength) {
             _uiState.update {
-                it.copy(suggestions = listOf(), searchState = SearchState.INITIAL)
+                it.copy(suggestions = emptyList(), searchState = SearchState.INITIAL)
             }
             return
+        }
+
+        _uiState.update {
+            it.copy(
+                suggestions = emptyList(),
+                searchState = SearchState.SEARCHING
+            )
         }
 
         viewModelScope.launch {
             searchHistoryRepository.addRecentQuery(currentQuery)
         }
 
-        viewModelScope.launch {
-            val suggestionsResult = searchRepository.search(currentQuery)
-
-            // first reset the suggestions list
-            _uiState.update {
-                it.copy(
-                    suggestions = listOf(),
-                    searchState = SearchState.INITIAL
-                )
-            }
-            suggestionsResult.collect { resultItem ->
+        searchJob = viewModelScope.launch {
+            val collected = mutableListOf<MediaListItem>()
+            searchRepository.search(currentQuery).collect { resultItem ->
                 resultItem.onSuccess { media ->
-                    _uiState.update {
-                        it.copy(
-                            searchState = SearchState.LOADING,
-                            suggestions = it.suggestions + media,
-                        )
-                    }
+                    collected.add(media)
                 }
             }
 
-            if (_uiState.value.suggestions.isEmpty()) {
+            if (collected.isEmpty()) {
                 _uiState.update {
-                    it.copy(searchState = SearchState.ERROR)
+                    it.copy(suggestions = emptyList(), searchState = SearchState.ERROR)
                 }
                 return@launch
             }
 
             _uiState.update {
-                it.copy(searchState = SearchState.SUCCESS)
+                it.copy(
+                    suggestions = collected.toList(),
+                    searchState = SearchState.SUCCESS
+                )
             }
         }
     }
