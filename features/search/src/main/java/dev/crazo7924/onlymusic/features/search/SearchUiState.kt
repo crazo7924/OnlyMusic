@@ -12,6 +12,7 @@ enum class SearchState {
     SEARCHING,
     LOADING,
     SUCCESS,
+    EMPTY,
     ERROR
 }
 

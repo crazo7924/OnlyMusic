@@ -134,10 +134,25 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `search with empty results updates state to ERROR`() = runTest {
+    fun `search with empty results updates state to EMPTY`() = runTest {
         val testQuery = "empty"
         // Return an empty flow (no elements collected)
         coEvery { searchRepository.search(testQuery) } returns flowOf()
+
+        viewModel.updateQueryFrom(testQuery)
+        viewModel.search()
+
+        advanceUntilIdle()
+
+        assertEquals(SearchState.EMPTY, viewModel.uiState.value.searchState)
+    }
+
+    @Test
+    fun `search with failure and no results updates state to ERROR`() = runTest {
+        val testQuery = "broken"
+        coEvery { searchRepository.search(testQuery) } returns flowOf(
+            Result.failure(RuntimeException("Network error"))
+        )
 
         viewModel.updateQueryFrom(testQuery)
         viewModel.search()

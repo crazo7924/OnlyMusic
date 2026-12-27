@@ -119,6 +119,19 @@ fun SearchUI(
                 onEnqueueRadio = { onEnqueueRadio(it) }
             )
 
+            SearchState.EMPTY -> Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.no_results_found),
+                    textAlign = TextAlign.Center
+                )
+            }
+
             SearchState.ERROR -> Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

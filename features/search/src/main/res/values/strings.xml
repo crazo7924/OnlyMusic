@@ -8,6 +8,7 @@
     <string name="search_bar_placeholder">Songs, artists, playlists…</string>
     <string name="search_bar_indicator_icon_description">Search bar</string>
     <string name="something_went_wrong">Something went wrong :(</string>
+    <string name="no_results_found">No results found</string>
     <string name="clear_search_query">Clear search query</string>
     <string name="recently_played">Recently played</string>
     <string name="recent_searches">Recent searches</string>
