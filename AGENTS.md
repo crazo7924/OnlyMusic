@@ -57,7 +57,6 @@ Run from repository root:
 Notes:
 - Unit tests run with `-XX:+EnableDynamicAgentLoading` (configured in root `build.gradle.kts` for MockK/ByteBuddy on JDK 21+).
 - Shared `detekt.yml` applies to every subproject with `dev.detekt`. Active rules to watch include `TooManyFunctions`, `LongParameterList`, `LongMethod`, `UnusedPrivateFunction`, `MagicNumber`, and `IgnoredReturnValue`.
-- **CI gotcha:** `.github/workflows/ci.yml` currently triggers module path filters for `app/`, `core/`, `data/`, `features/player/`, and `features/search/` — `extractor/` is not listed there yet, so changes strictly under `extractor/` may not trigger PR CI automatically.
 
 ## Testing Conventions
 
