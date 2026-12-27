@@ -26,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import org.schabi.newpipe.extractor.InfoItem
 
+@Suppress("TooManyFunctions")
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
 
@@ -176,6 +177,19 @@ class SearchViewModelTest {
 
         assertEquals(query, viewModel.uiState.value.query)
         coVerify { searchRepository.search(query) }
+        coVerify(exactly = 0) { searchRepository.getSearchSuggestions(query) }
         assertEquals(SearchState.SUCCESS, viewModel.uiState.value.searchState)
+    }
+
+    @Test
+    fun `updateQueryFrom debounces suggestion requests`() = runTest {
+        coEvery { searchRepository.getSearchSuggestions("abc") } returns Result.success(listOf("abc song"))
+
+        viewModel.updateQueryFrom("ab")
+        viewModel.updateQueryFrom("abc")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { searchRepository.getSearchSuggestions("ab") }
+        coVerify(exactly = 1) { searchRepository.getSearchSuggestions("abc") }
     }
 }
