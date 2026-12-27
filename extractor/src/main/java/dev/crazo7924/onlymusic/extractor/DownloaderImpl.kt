@@ -29,7 +29,7 @@ object DownloaderImpl : Downloader() {
         append(YOUTUBE_RESTRICTED_MODE_COOKIE_KEY).append("=").append(YOUTUBE_RESTRICTED_MODE_COOKIE)
     }
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    internal val sharedHttpClient: OkHttpClient = OkHttpClient.Builder()
         .retryOnConnectionFailure(true)
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -61,7 +61,7 @@ object DownloaderImpl : Downloader() {
             }
         }
 
-        client.newCall(requestBuilder.build()).execute().use { response ->
+        sharedHttpClient.newCall(requestBuilder.build()).execute().use { response ->
             if (response.code == TOO_MANY_REQUESTS) {
                 throw ReCaptchaException("reCaptcha Challenge requested", url)
             }
