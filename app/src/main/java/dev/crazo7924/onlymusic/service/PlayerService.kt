@@ -68,8 +68,6 @@ class PlayerService : MediaSessionService() {
             SessionCommand("dev.crazo7924.onlymusic.player.ENQUEUE_NEXT_URI", Bundle.EMPTY)
         val COMMAND_ENQUEUE_PLAYLIST_URI =
             SessionCommand("dev.crazo7924.onlymusic.player.ENQUEUE_PLAYLIST_URI", Bundle.EMPTY)
-        val COMMAND_SEEK_TO_PERCENTAGE =
-            SessionCommand("dev.crazo7924.onlymusic.player.SEEK_TO_PERCENTAGE", Bundle.EMPTY)
 
         val COMMAND_ENQUEUE_RADIO =
             SessionCommand("dev.crazo7924.onlymusic.player.START_RADIO", Bundle.EMPTY)
@@ -81,7 +79,6 @@ class PlayerService : MediaSessionService() {
         const val KEY_URI = "KEY_URI"
         const val KEY_PLAYLIST_URI = "KEY_PLAYLIST_URI"
         const val KEY_PLAY_WHEN_READY = "KEY_PLAY_WHEN_READY"
-        const val KEY_PERCENTAGE = "KEY_PERCENTAGE"
 
         // Intent Extras for onStartCommand (for initial media loading)
         const val EXTRA_INITIAL_STREAM_URI = "EXTRA_INITIAL_STREAM_URI"
@@ -322,7 +319,6 @@ class PlayerService : MediaSessionService() {
                 .add(COMMAND_ENQUEUE_URI)
                 .add(COMMAND_ENQUEUE_NEXT_URI)
                 .add(COMMAND_ENQUEUE_PLAYLIST_URI)
-                .add(COMMAND_SEEK_TO_PERCENTAGE)
                 .add(COMMAND_ENQUEUE_RADIO)
                 .add(COMMAND_LOAD_MORE_QUEUE)
                 .build()
@@ -377,8 +373,6 @@ private class PlayerCustomCommandHandler(
             PlayerService.COMMAND_ENQUEUE_RADIO,
             -> handleEnqueueCommand(customCommand, args)
 
-            PlayerService.COMMAND_SEEK_TO_PERCENTAGE -> handleSeekCommand(args)
-
             PlayerService.COMMAND_LOAD_MORE_QUEUE -> processLoadMoreQueue()
 
             else -> false
@@ -406,11 +400,6 @@ private class PlayerCustomCommandHandler(
         }
         val uri = args.getString(key) ?: return false
         return processEnqueue(customCommand, uri)
-    }
-
-    private fun handleSeekCommand(args: Bundle): Boolean {
-        val percentage = args.getFloat(PlayerService.KEY_PERCENTAGE, -1f)
-        return processSeekToPercentage(percentage)
     }
 
     fun processLoadMoreQueue(): Boolean {
@@ -543,28 +532,6 @@ private class PlayerCustomCommandHandler(
                 }
             }
         }
-        return true
-    }
-
-    fun processSeekToPercentage(percentage: Float): Boolean {
-        val duration = if (exoPlayer.duration != C.TIME_UNSET) {
-            exoPlayer.duration
-        } else {
-            exoPlayer.currentMediaItem?.mediaMetadata?.durationMs ?: C.TIME_UNSET
-        }
-        if (percentage !in 0f..1f || duration == C.TIME_UNSET) {
-            Log.d(
-                PlayerService.TAG,
-                "processSeekToPercentage: invalid percentage ($percentage) or duration ($duration)"
-            )
-            return false
-        }
-        val newPosition = (percentage * duration).toLong()
-        exoPlayer.seekTo(newPosition)
-        Log.d(
-            PlayerService.TAG,
-            "Media position changed to $newPosition ms (percentage: $percentage)"
-        )
         return true
     }
 }
