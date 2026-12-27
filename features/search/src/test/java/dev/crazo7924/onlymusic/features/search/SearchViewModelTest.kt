@@ -5,10 +5,11 @@
 
 package dev.crazo7924.onlymusic.features.search
 
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.data.repository.RecentsRepository
 import dev.crazo7924.onlymusic.data.repository.SearchHistoryRepository
-import dev.crazo7924.onlymusic.data.repository.SearchRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -24,7 +25,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import org.schabi.newpipe.extractor.InfoItem
 
 @Suppress("TooManyFunctions")
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,7 +76,7 @@ class SearchViewModelTest {
             id = "1",
             title = "Test Song",
             artist = "Test Artist",
-            infoType = InfoItem.InfoType.STREAM,
+            infoType = MediaInfoType.STREAM,
             thumbnailUri = "dummy",
             duration = 1000L
         )
@@ -114,7 +114,7 @@ class SearchViewModelTest {
             id = "1",
             title = "Test Song",
             artist = "Test Artist",
-            infoType = InfoItem.InfoType.STREAM,
+            infoType = MediaInfoType.STREAM,
             thumbnailUri = "dummy",
             duration = 1000L
         )
@@ -181,7 +181,7 @@ class SearchViewModelTest {
             id = "1",
             title = "Jazz Song",
             artist = "Jazz Artist",
-            infoType = InfoItem.InfoType.STREAM,
+            infoType = MediaInfoType.STREAM,
             thumbnailUri = "dummy",
             duration = 1000L
         )

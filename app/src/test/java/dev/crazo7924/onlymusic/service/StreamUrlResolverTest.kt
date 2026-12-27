@@ -9,8 +9,9 @@ import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
-import dev.crazo7924.onlymusic.data.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -21,7 +22,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.schabi.newpipe.extractor.InfoItem
 import java.io.IOException
 
 @OptIn(UnstableApi::class)
@@ -73,7 +73,7 @@ class StreamUrlResolverTest {
             MediaListItem(
                 id = "xyz",
                 title = "Track",
-                infoType = InfoItem.InfoType.STREAM,
+                infoType = MediaInfoType.STREAM,
                 thumbnailUri = null,
                 mediaUri = streamUrl,
             )

@@ -55,9 +55,9 @@ import dev.crazo7924.onlymusic.features.player.ui.QueueUI
 import dev.crazo7924.onlymusic.features.search.SearchUiState
 import dev.crazo7924.onlymusic.features.search.SearchViewModel
 import dev.crazo7924.onlymusic.features.search.ui.SearchUI
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.service.PlayerService
 import kotlinx.coroutines.launch
-import org.schabi.newpipe.extractor.InfoItem
 import dev.crazo7924.onlymusic.core.R as commonR
 
 private val SHEET_PEEK_HEIGHT = 80.dp
@@ -232,7 +232,7 @@ private fun MiniPlayerBar(
         title = title,
         artist = artist,
         thumbnailUri = media?.mediaMetadata?.artworkUri,
-        infoType = InfoItem.InfoType.STREAM,
+        infoType = MediaInfoType.STREAM,
         imageSize = 48.dp,
         modifier = Modifier
             .clickable(onClick = onExpand)
@@ -439,16 +439,16 @@ private fun MainSearchContent(
         bottomContentPadding = bottomContentPadding,
         onItemClicked = { item ->
             Log.d(MainActivity.TAG, "Item clicked from search results: ${item.mediaUri}")
-            val isPlaylist = item.infoType == InfoItem.InfoType.PLAYLIST
+            val isPlaylist = item.infoType == MediaInfoType.PLAYLIST
             val uriKey = if (isPlaylist) PlayerService.KEY_PLAYLIST_URI else PlayerService.KEY_URI
             val bundle = Bundle().apply {
                 putString(uriKey, item.mediaUri)
                 putBoolean(PlayerService.KEY_PLAY_WHEN_READY, true)
             }
             val command = when (item.infoType) {
-                InfoItem.InfoType.STREAM -> PlayerService.COMMAND_LOAD_STREAM_URI
-                InfoItem.InfoType.PLAYLIST -> PlayerService.COMMAND_LOAD_PLAYLIST_URI
-                else -> null
+                MediaInfoType.STREAM -> PlayerService.COMMAND_LOAD_STREAM_URI
+                MediaInfoType.PLAYLIST -> PlayerService.COMMAND_LOAD_PLAYLIST_URI
+                MediaInfoType.CHANNEL -> null
             }
             command?.let {
                 mediaControllerManager.getController()?.sendCustomCommand(it, bundle)
@@ -460,7 +460,7 @@ private fun MainSearchContent(
         },
         onEnqueue = { item ->
             Log.d(MainActivity.TAG, "Enqueuing from search results: ${item.mediaUri}")
-            if (item.infoType == InfoItem.InfoType.STREAM) {
+            if (item.infoType == MediaInfoType.STREAM) {
                 val bundle = Bundle().apply {
                     putString(PlayerService.KEY_URI, item.mediaUri)
                 }
@@ -472,7 +472,7 @@ private fun MainSearchContent(
         },
         onEnqueueNext = { item ->
             Log.d(MainActivity.TAG, "EnqueueNext: ${item.mediaUri}")
-            if (item.infoType == InfoItem.InfoType.STREAM) {
+            if (item.infoType == MediaInfoType.STREAM) {
                 val bundle = Bundle().apply {
                     putString(PlayerService.KEY_URI, item.mediaUri)
                 }

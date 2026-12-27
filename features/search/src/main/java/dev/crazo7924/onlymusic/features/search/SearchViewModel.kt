@@ -9,9 +9,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.data.repository.RecentsRepository
 import dev.crazo7924.onlymusic.data.repository.SearchHistoryRepository
-import dev.crazo7924.onlymusic.data.repository.SearchRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

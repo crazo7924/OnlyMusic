@@ -10,7 +10,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.data.db.OnlyMusicDatabase
 import dev.crazo7924.onlymusic.data.di.DatabaseModule
 import io.mockk.every
@@ -27,7 +30,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.schabi.newpipe.extractor.InfoItem
 
 @RunWith(RobolectricTestRunner::class)
 class CachingMusicRepositoryTest {
@@ -155,7 +157,7 @@ class CachingMusicRepositoryTest {
         id = id,
         title = title,
         artist = artist,
-        infoType = InfoItem.InfoType.STREAM,
+        infoType = MediaInfoType.STREAM,
         thumbnailUri = "http://thumb/$id",
         mediaUri = "https://music.youtube.com/watch?v=$id",
         duration = 2000L,

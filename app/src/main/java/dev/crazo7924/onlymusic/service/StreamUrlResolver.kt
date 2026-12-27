@@ -11,7 +11,7 @@ import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
-import dev.crazo7924.onlymusic.data.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.MediaRepository
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
