@@ -26,6 +26,18 @@ interface PlaylistDao {
     @Query("Select * from Playlist where name = 'recent' and playlistType = 'INTERNAL'")
     fun getRecentSongs(): Flow<PlaylistWithSongs?>
 
+    @Transaction
+    @Query(
+        """
+        SELECT Song.* FROM Song
+        INNER JOIN PlaylistSongsCrossRef ON Song.songId = PlaylistSongsCrossRef.songId
+        INNER JOIN Playlist ON Playlist.playlistId = PlaylistSongsCrossRef.playlistId
+        WHERE Playlist.name = 'recent' AND Playlist.playlistType = 'INTERNAL'
+        ORDER BY PlaylistSongsCrossRef.addedAt DESC
+        """
+    )
+    fun getRecentSongsOrdered(): Flow<List<SongWithArtists>>
+
     @Query("Select playlistId from Playlist where name = 'recent' and playlistType = 'INTERNAL'")
     suspend fun getRecentPlaylistId(): UUID?
 
@@ -35,6 +47,18 @@ interface PlaylistDao {
     @Transaction
     @Query("Select * from Playlist where name = 'queue' and playlistType = 'INTERNAL'")
     suspend fun getQueueSongs(): PlaylistWithSongs?
+
+    @Transaction
+    @Query(
+        """
+        SELECT Song.* FROM Song
+        INNER JOIN PlaylistSongsCrossRef ON Song.songId = PlaylistSongsCrossRef.songId
+        INNER JOIN Playlist ON Playlist.playlistId = PlaylistSongsCrossRef.playlistId
+        WHERE Playlist.name = 'queue' AND Playlist.playlistType = 'INTERNAL'
+        ORDER BY PlaylistSongsCrossRef.position ASC
+        """
+    )
+    suspend fun getQueueSongsOrdered(): List<SongWithArtists>
 
     @Query("Select playlistId from Playlist where name = 'queue' and playlistType = 'INTERNAL'")
     suspend fun getQueuePlaylistId(): UUID?
@@ -76,8 +100,8 @@ interface PlaylistDao {
         upsertInternalPlaylist("queue")
     }
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertSongToPlaylist(playlistSongsCrossRef: PlaylistSongsCrossRef)
+    @Upsert
+    suspend fun upsertSongToPlaylist(playlistSongsCrossRef: PlaylistSongsCrossRef)
 
     @Transaction
     @Query("Select * from Playlist where playlistId = :id")

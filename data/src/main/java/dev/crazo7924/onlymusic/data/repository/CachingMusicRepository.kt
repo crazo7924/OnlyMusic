@@ -6,14 +6,16 @@
 package dev.crazo7924.onlymusic.data.repository
 
 import android.util.Log
+import androidx.room.withTransaction
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.ytMusicUri
 import dev.crazo7924.onlymusic.data.db.Artist
 import dev.crazo7924.onlymusic.data.db.ArtistDao
-import dev.crazo7924.onlymusic.data.db.Playlist
+import dev.crazo7924.onlymusic.data.db.OnlyMusicDatabase
 import dev.crazo7924.onlymusic.data.db.PlaylistDao
 import dev.crazo7924.onlymusic.data.db.PlaylistSongsCrossRef
-import dev.crazo7924.onlymusic.data.db.PlaylistType
+import dev.crazo7924.onlymusic.data.db.QueueStateDao
+import dev.crazo7924.onlymusic.data.db.QueueStateEntity
 import dev.crazo7924.onlymusic.data.db.SearchHistoryDao
 import dev.crazo7924.onlymusic.data.db.SearchHistoryEntity
 import dev.crazo7924.onlymusic.data.db.Song
@@ -29,38 +31,34 @@ import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Suppress("LongParameterList")
 @Singleton
 class CachingMusicRepository @Inject constructor(
+    private val database: OnlyMusicDatabase,
     private val mediaRepository: MediaRepository,
     private val searchRepository: SearchRepository,
     private val playlistDao: PlaylistDao,
     private val songDao: SongDao,
     private val artistDao: ArtistDao,
     private val searchHistoryDao: SearchHistoryDao,
+    private val queueStateDao: QueueStateDao,
 ) : MusicRepository,
     MediaRepository by mediaRepository,
     SearchRepository by searchRepository {
 
-    override suspend fun saveToRecents(mediaListItem: MediaListItem) = withContext(Dispatchers.IO) {
-        val recentPlaylistId = checkNotNull(playlistDao.getRecentPlaylistId()) {
-            "Recent playlist not initialized"
-        }
-
+    private suspend fun upsertSongWithArtist(mediaListItem: MediaListItem): Song {
         val song = Song(
             songId = mediaListItem.id,
             title = mediaListItem.title ?: "",
             uri = mediaListItem.ytMusicUri(),
-            artworkUri = mediaListItem.thumbnailUri?.let { URI.create(it) },
+            artworkUri = mediaListItem.thumbnailUri?.let { runCatching { URI.create(it) }.getOrNull() },
             duration = mediaListItem.duration ?: 0L,
         )
-        songDao.insertSong(song)
+        songDao.upsertSong(song)
 
-        mediaListItem.artist?.let { artistName ->
-            var artist = artistDao.getArtistByName(artistName)
-            if (artist == null) {
-                artist = Artist(name = artistName)
-                artistDao.insertArtist(artist)
-            }
+        mediaListItem.artist?.takeIf { it.isNotBlank() }?.let { artistName ->
+            artistDao.insertArtist(Artist(name = artistName))
+            val artist = artistDao.getArtistByName(artistName) ?: return@let
             artistDao.insertSongArtistCrossRef(
                 SongArtistCrossRef(
                     songId = song.songId,
@@ -68,98 +66,83 @@ class CachingMusicRepository @Inject constructor(
                 )
             )
         }
+        return song
+    }
 
-        playlistDao.insertSongToPlaylist(
-            PlaylistSongsCrossRef(
-                playlistId = recentPlaylistId,
-                songId = song.songId,
+    override suspend fun saveToRecents(mediaListItem: MediaListItem) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val recentPlaylistId = playlistDao.getRecentPlaylistId()
+                ?: playlistDao.upsertInternalPlaylist("recent")
+
+            val song = upsertSongWithArtist(mediaListItem)
+            playlistDao.upsertSongToPlaylist(
+                PlaylistSongsCrossRef(
+                    playlistId = recentPlaylistId,
+                    songId = song.songId,
+                    addedAt = System.currentTimeMillis(),
+                )
             )
-        )
+        }
     }
 
     override suspend fun saveQueue(items: List<MediaListItem>, activeIndex: Int, positionMs: Long) =
         withContext(Dispatchers.IO) {
-            val queuePlaylistId = checkNotNull(playlistDao.getQueuePlaylistId()) {
-                "Queue playlist not initialized"
-            }
+            database.withTransaction {
+                val queuePlaylistId = playlistDao.getQueuePlaylistId()
+                    ?: playlistDao.upsertInternalPlaylist("queue")
 
-            val playlist = Playlist(
-                playlistId = queuePlaylistId,
-                name = "queue",
-                uri = URI.create("queue://$activeIndex/$positionMs"),
-                playlistType = PlaylistType.INTERNAL,
-            )
-            playlistDao.upsertPlaylist(playlist)
+                playlistDao.clearPlaylistSongs(queuePlaylistId)
 
-            playlistDao.clearPlaylistSongs(queuePlaylistId)
+                if (items.isEmpty()) {
+                    queueStateDao.clearQueueState()
+                    return@withTransaction
+                }
 
-            items.forEach { mediaListItem ->
-                val song = Song(
-                    songId = mediaListItem.id,
-                    title = mediaListItem.title ?: "",
-                    uri = mediaListItem.ytMusicUri(),
-                    artworkUri = mediaListItem.thumbnailUri?.let { URI.create(it) },
-                    duration = mediaListItem.duration ?: 0L,
+                val clampedIndex = activeIndex.coerceIn(0, items.lastIndex)
+                queueStateDao.upsertQueueState(
+                    QueueStateEntity(
+                        activeIndex = clampedIndex,
+                        positionMs = positionMs.coerceAtLeast(0L),
+                    )
                 )
-                songDao.insertSong(song)
 
-                mediaListItem.artist?.let { artistName ->
-                    var artist = artistDao.getArtistByName(artistName)
-                    if (artist == null) {
-                        artist = Artist(name = artistName)
-                        artistDao.insertArtist(artist)
-                    }
-                    artistDao.insertSongArtistCrossRef(
-                        SongArtistCrossRef(
+                val now = System.currentTimeMillis()
+                items.forEachIndexed { index, mediaListItem ->
+                    val song = upsertSongWithArtist(mediaListItem)
+                    playlistDao.upsertSongToPlaylist(
+                        PlaylistSongsCrossRef(
+                            playlistId = queuePlaylistId,
                             songId = song.songId,
-                            artistId = artist.artistId,
+                            position = index,
+                            addedAt = now,
                         )
                     )
                 }
-
-                playlistDao.insertSongToPlaylist(
-                    PlaylistSongsCrossRef(
-                        playlistId = queuePlaylistId,
-                        songId = song.songId,
-                    )
-                )
             }
         }
 
     override suspend fun getSavedQueue(): SavedQueueState? = withContext(Dispatchers.IO) {
-        val playlistWithSongs = playlistDao.getQueueSongs() ?: return@withContext null
-        val items = playlistWithSongs.songs.map { it.toMediaListItem() }
+        val items = playlistDao.getQueueSongsOrdered().map { it.toMediaListItem() }
         if (items.isEmpty()) return@withContext null
 
-        val uriStr = playlistWithSongs.playlist.uri?.toString() ?: ""
-        var activeIndex = 0
-        var positionMs = 0L
-
-        if (uriStr.startsWith("queue://")) {
-            val parts = uriStr.removePrefix("queue://").split("/")
-            if (parts.size >= 2) {
-                activeIndex = parts[0].toIntOrNull() ?: 0
-                positionMs = parts[1].toLongOrNull() ?: 0L
-            }
-        }
-
+        val state = queueStateDao.getQueueState()
         SavedQueueState(
             items = items,
-            activeIndex = activeIndex,
-            positionMs = positionMs,
+            activeIndex = (state?.activeIndex ?: 0).coerceIn(0, items.lastIndex),
+            positionMs = (state?.positionMs ?: 0L).coerceAtLeast(0L),
         )
     }
 
-    override suspend fun getRecentSongs(): Flow<List<MediaListItem>> {
+    override fun getRecentSongs(): Flow<List<MediaListItem>> {
         Log.d(TAG, "getRecentSongs: about to fetch")
-        return playlistDao.getRecentSongs().map { playlistWithSongs ->
-            val songs = playlistWithSongs?.songs?.map { it.toMediaListItem() } ?: emptyList()
+        return playlistDao.getRecentSongsOrdered().map { songList ->
+            val songs = songList.map { it.toMediaListItem() }
             Log.d(TAG, "getRecentSongs: ${songs.size} found")
             songs
         }.flowOn(Dispatchers.IO)
     }
 
-    override suspend fun getRecentQueries(): Flow<List<String>> {
+    override fun getRecentQueries(): Flow<List<String>> {
         return searchHistoryDao.getRecentQueries()
     }
 

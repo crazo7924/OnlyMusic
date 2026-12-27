@@ -6,11 +6,10 @@
 package dev.crazo7924.onlymusic.data.db
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.Upsert
 
 @Dao
 interface SongDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSong(song: Song)
+    @Upsert
+    suspend fun upsertSong(song: Song)
 }

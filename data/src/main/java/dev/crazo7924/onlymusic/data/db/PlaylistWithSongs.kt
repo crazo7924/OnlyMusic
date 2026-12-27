@@ -5,6 +5,7 @@
 
 package dev.crazo7924.onlymusic.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
@@ -16,6 +17,10 @@ import java.util.UUID
 data class PlaylistSongsCrossRef(
     val playlistId: UUID,
     val songId: String,
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val addedAt: Long = 0L,
 )
 
 data class PlaylistWithSongs(

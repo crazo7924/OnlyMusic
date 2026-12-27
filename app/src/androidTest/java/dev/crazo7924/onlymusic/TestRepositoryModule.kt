@@ -26,14 +26,14 @@ import javax.inject.Singleton
 class FakeMusicRepository : MusicRepository {
     var loadMediaUriLambda: suspend (String?) -> Result<MediaListItem> =
         { Result.failure(Exception("Not stubbed")) }
-    var mediaFlowLambda: suspend (String?) -> Flow<Result<MediaListItem>> = { flowOf() }
+    var mediaFlowLambda: (String?) -> Flow<Result<MediaListItem>> = { flowOf() }
     var saveQueueLambda: suspend (List<MediaListItem>, Int, Long) -> Unit = { _, _, _ -> }
     var getSavedQueueLambda: suspend () -> SavedQueueState? = { null }
-    var getRecentSongsLambda: suspend () -> Flow<List<MediaListItem>> = { flowOf(emptyList()) }
+    var getRecentSongsLambda: () -> Flow<List<MediaListItem>> = { flowOf(emptyList()) }
     var saveToRecentsLambda: suspend (MediaListItem) -> Unit = { }
     var getSearchSuggestionsLambda: suspend (String) -> Result<List<String>> =
         { Result.success(emptyList()) }
-    var getRecentQueriesLambda: suspend () -> Flow<List<String>> = { flowOf(emptyList()) }
+    var getRecentQueriesLambda: () -> Flow<List<String>> = { flowOf(emptyList()) }
     var recentQueryActionLambda: suspend (String) -> Unit = { }
 
     fun resetDefaults() {
@@ -51,13 +51,13 @@ class FakeMusicRepository : MusicRepository {
     override suspend fun loadMediaUri(uri: String?): Result<MediaListItem> =
         loadMediaUriLambda(uri)
 
-    override suspend fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
+    override fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
         mediaFlowLambda(uri)
 
-    override suspend fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
+    override fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
         mediaFlowLambda(uri)
 
-    override suspend fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
+    override fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
         mediaFlowLambda(null)
 
     override suspend fun saveQueue(items: List<MediaListItem>, activeIndex: Int, positionMs: Long) =
@@ -65,18 +65,18 @@ class FakeMusicRepository : MusicRepository {
 
     override suspend fun getSavedQueue(): SavedQueueState? = getSavedQueueLambda()
 
-    override suspend fun getRecentSongs(): Flow<List<MediaListItem>> = getRecentSongsLambda()
+    override fun getRecentSongs(): Flow<List<MediaListItem>> = getRecentSongsLambda()
 
     override suspend fun saveToRecents(mediaListItem: MediaListItem) =
         saveToRecentsLambda(mediaListItem)
 
-    override suspend fun search(query: String): Flow<Result<MediaListItem>> =
+    override fun search(query: String): Flow<Result<MediaListItem>> =
         mediaFlowLambda(query)
 
     override suspend fun getSearchSuggestions(query: String): Result<List<String>> =
         getSearchSuggestionsLambda(query)
 
-    override suspend fun getRecentQueries(): Flow<List<String>> = getRecentQueriesLambda()
+    override fun getRecentQueries(): Flow<List<String>> = getRecentQueriesLambda()
 
     override suspend fun addRecentQuery(query: String) = recentQueryActionLambda(query)
 
