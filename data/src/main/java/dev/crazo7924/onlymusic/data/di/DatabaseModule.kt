@@ -89,6 +89,18 @@ object DatabaseModule {
         }
     }
 
+    @Suppress("MaxLineLength")
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `Artist` ADD COLUMN `browseId` TEXT"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_Artist_browseId` ON `Artist` (`browseId`)"
+            )
+        }
+    }
+
     internal fun seedInternalPlaylists(db: SupportSQLiteDatabase) {
         listOf("liked", "recent", "queue").forEach { name ->
             db.execSQL(
@@ -114,7 +126,7 @@ object DatabaseModule {
             OnlyMusicDatabase::class.java,
             "only-music-database",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

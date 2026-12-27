@@ -7,7 +7,9 @@ package dev.crazo7924.onlymusic.data.repository
 
 import android.util.Log
 import androidx.room.withTransaction
+import dev.crazo7924.onlymusic.core.ArtistRef
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.resolvedArtists
 import dev.crazo7924.onlymusic.core.repository.MediaRepository
 import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.core.ytMusicUri
@@ -58,9 +60,9 @@ class CachingMusicRepository @Inject constructor(
         )
         songDao.upsertSong(song)
 
-        mediaListItem.artist?.takeIf { it.isNotBlank() }?.let { artistName ->
-            artistDao.insertArtist(Artist(name = artistName))
-            val artist = artistDao.getArtistByName(artistName) ?: return@let
+        artistDao.deleteSongArtistCrossRefs(song.songId)
+        mediaListItem.resolvedArtists().forEach { artistRef ->
+            val artist = resolveOrInsertArtist(artistRef) ?: return@forEach
             artistDao.insertSongArtistCrossRef(
                 SongArtistCrossRef(
                     songId = song.songId,
@@ -69,6 +71,30 @@ class CachingMusicRepository @Inject constructor(
             )
         }
         return song
+    }
+
+    private suspend fun resolveOrInsertArtist(artistRef: ArtistRef): Artist? {
+        val browseId = artistRef.id?.takeIf { it.isNotBlank() }
+        if (browseId != null) {
+            val byBrowseId = artistDao.getArtistByBrowseId(browseId)
+            if (byBrowseId != null) {
+                if (byBrowseId.name != artistRef.name && artistDao.getArtistByName(artistRef.name) == null) {
+                    artistDao.updateArtistName(byBrowseId.artistId, artistRef.name)
+                }
+                return artistDao.getArtistByBrowseId(browseId)
+            }
+            val byName = artistDao.getArtistByName(artistRef.name)
+            if (byName != null) {
+                if (byName.browseId == null) {
+                    artistDao.updateArtistBrowseId(byName.artistId, browseId)
+                }
+                return artistDao.getArtistByName(artistRef.name)
+            }
+            artistDao.insertArtist(Artist(name = artistRef.name, browseId = browseId))
+            return artistDao.getArtistByBrowseId(browseId) ?: artistDao.getArtistByName(artistRef.name)
+        }
+        artistDao.insertArtist(Artist(name = artistRef.name))
+        return artistDao.getArtistByName(artistRef.name)
     }
 
     override suspend fun saveToRecents(mediaListItem: MediaListItem) = withContext(Dispatchers.IO) {

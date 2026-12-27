@@ -10,8 +10,14 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
-@Entity(indices = [Index(value = ["name"], unique = true)])
+@Entity(
+    indices = [
+        Index(value = ["name"], unique = true),
+        Index(value = ["browseId"], unique = true),
+    ]
+)
 data class Artist(
     @PrimaryKey val artistId: UUID = UUID.randomUUID(),
     val name: String,
+    val browseId: String? = null,
 )

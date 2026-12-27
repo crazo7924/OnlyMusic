@@ -13,7 +13,7 @@ import java.net.URI
 import java.util.UUID
 
 @Database(
-    version = 4,
+    version = 5,
     exportSchema = true,
     entities = [
         Playlist::class,
