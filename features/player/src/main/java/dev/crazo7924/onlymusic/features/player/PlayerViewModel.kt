@@ -47,39 +47,37 @@ class PlayerViewModel @Inject constructor() : ViewModel() {
      * hence it must be handled separately using [Player.playWhenReady].
      */
     fun updateStateFromPlayer(player: Player) {
-        _uiState.update {
-            it.copy(
-                playbackState = when (player.playbackState) {
-                    Player.STATE_BUFFERING -> PlaybackState.LOADING
-                    Player.STATE_READY -> PlaybackState.INITIAL
-                    Player.STATE_ENDED -> PlaybackState.STOPPED
-                    else -> PlaybackState.INITIAL
-                },
-                media = player.currentMediaItem,
-                currentMediaItemIndex = player.currentMediaItemIndex,
-                queue = player.currentTimeline.toMediaItems(),
-                position = player.currentPosition,
-                duration = player.duration,
-                errorMessage = player.playerError?.message,
-            )
+        val mappedState = when {
+            player.playerError != null -> PlaybackState.ERROR
+            player.playbackState == Player.STATE_BUFFERING -> PlaybackState.LOADING
+            player.playbackState == Player.STATE_ENDED -> PlaybackState.STOPPED
+            player.playbackState == Player.STATE_IDLE -> PlaybackState.INITIAL
+            player.playWhenReady -> PlaybackState.PLAYING
+            else -> PlaybackState.PAUSED
         }
 
         _uiState.update {
             it.copy(
-                playbackState = if (player.playWhenReady) PlaybackState.PLAYING else PlaybackState.PAUSED
+                playbackState = mappedState,
+                media = player.currentMediaItem,
+                currentMediaItemIndex = player.currentMediaItemIndex.coerceAtLeast(0),
+                queue = player.currentTimeline.toMediaItems(),
+                position = player.currentPosition.coerceAtLeast(0L),
+                duration = player.duration.coerceAtLeast(0L),
+                errorMessage = player.playerError?.message,
             )
         }
     }
 }
 
 private fun Timeline.toMediaItems(): List<MediaItem> {
-    val mediaItems = mutableListOf<MediaItem>()
-    if (this.windowCount > 0) {
-        for (i in 0 until this.windowCount) {
-            val window = Timeline.Window()
-            this.getWindow(i, window)
-            mediaItems.add(window.mediaItem)
-        }
+    val count = windowCount
+    if (count <= 0) return emptyList()
+    val mediaItems = ArrayList<MediaItem>(count)
+    val window = Timeline.Window()
+    for (i in 0 until count) {
+        getWindow(i, window)
+        mediaItems.add(window.mediaItem)
     }
     return mediaItems
 }
