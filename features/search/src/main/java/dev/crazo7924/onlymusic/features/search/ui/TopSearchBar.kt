@@ -103,13 +103,12 @@ fun TopSearchBar(
                         contentDescription = stringResource(string.search_bar_indicator_icon_description)
                     )
                 } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Clear,
-                        contentDescription = stringResource(string.clear_search_query),
-                        modifier = Modifier.clickable {
-                            textFieldState.clearText()
-                        }
-                    )
+                    IconButton(onClick = { textFieldState.clearText() }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Clear,
+                            contentDescription = stringResource(string.clear_search_query),
+                        )
+                    }
                 }
             },
             keyboardOptions = KeyboardOptions(
