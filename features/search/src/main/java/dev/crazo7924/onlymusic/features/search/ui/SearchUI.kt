@@ -152,50 +152,54 @@ fun SearchList(
     onEnqueueRadio: (MediaListItem) -> Unit = {},
 ) {
     LazyColumn(modifier = modifier) {
-        items(count = mediaItems.size) { index ->
+        items(
+            count = mediaItems.size,
+            key = { index -> mediaItems[index].id }
+        ) { index ->
+            val item = mediaItems[index]
             var menuVisible by remember { mutableStateOf(false) }
 
             Box {
                 MediaListItemRow(
-                    mediaListItem = mediaItems[index],
+                    mediaListItem = item,
                     imageSize = 64.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
                         .combinedClickable(
-                            onClick = { onItemClicked(mediaItems[index]) },
+                            onClick = { onItemClicked(item) },
                             onLongClick = {
                                 menuVisible = true
                             }
                         )
                 )
-            }
 
-            DropdownMenu(
-                expanded = menuVisible,
-                onDismissRequest = { menuVisible = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(commonR.string.enqueue)) },
-                    onClick = {
-                        onEnqueue(mediaItems[index])
-                        menuVisible = false
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(commonR.string.enqueue_next)) },
-                    onClick = {
-                        onEnqueueNext(mediaItems[index])
-                        menuVisible = false
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(commonR.string.enqueue_radio)) },
-                    onClick = {
-                        onEnqueueRadio(mediaItems[index])
-                        menuVisible = false
-                    }
-                )
+                DropdownMenu(
+                    expanded = menuVisible,
+                    onDismissRequest = { menuVisible = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(commonR.string.enqueue)) },
+                        onClick = {
+                            onEnqueue(item)
+                            menuVisible = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(commonR.string.enqueue_next)) },
+                        onClick = {
+                            onEnqueueNext(item)
+                            menuVisible = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(commonR.string.enqueue_radio)) },
+                        onClick = {
+                            onEnqueueRadio(item)
+                            menuVisible = false
+                        }
+                    )
+                }
             }
 
             HorizontalDivider()
