@@ -11,9 +11,6 @@ import dev.crazo7924.onlymusic.core.DownloaderImpl
 import dev.crazo7924.onlymusic.core.MediaListItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -35,14 +32,18 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val CHUNK_SIZE = 5
 private const val MILLIS_PER_SECOND = 1000L
 
 @Singleton
 class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepository {
 
-    private var currentExtractor: ListExtractor<out InfoItem>? = null
-    private var currentPage: ListExtractor.InfoItemsPage<out InfoItem>? = null
+    private data class PagingState(
+        val extractor: ListExtractor<out InfoItem>,
+        val page: ListExtractor.InfoItemsPage<out InfoItem>,
+    )
+
+    @Volatile
+    private var pagingState: PagingState? = null
 
     init {
         NewPipe.init(DownloaderImpl)
@@ -88,19 +89,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
                 if (item !is StreamInfoItem) {
                     emit(Result.failure(IllegalStateException("Got an unexpected InfoItem type in search results")))
                 } else {
-                    emit(
-                        Result.success(
-                            MediaListItem(
-                                id = extractVideoId(item.url),
-                                title = item.name,
-                                artist = item.uploaderName,
-                                infoType = item.infoType,
-                                thumbnailUri = selectBestThumbnail(item.thumbnails),
-                                mediaUri = item.url, // not actual media uri so that search results show up quickly
-                                duration = item.duration.coerceAtLeast(0L) * MILLIS_PER_SECOND
-                            )
-                        )
-                    )
+                    emit(Result.success(item.toMediaListItem()))
                 }
             }
         }.flowOn(Dispatchers.IO)
@@ -162,18 +151,10 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
             return@flow
         }
 
-        currentExtractor = playListExtractor
-        currentPage = playListExtractor.initialPage
-
-        playListExtractor.initialPage.items.chunked(CHUNK_SIZE).forEach { batch ->
-            coroutineScope {
-                val deferredResults = batch.map { item ->
-                    async { loadMediaUri(item.url) }
-                }
-                deferredResults.awaitAll().forEach { result ->
-                    emit(result)
-                }
-            }
+        val initialPage = playListExtractor.initialPage
+        pagingState = PagingState(playListExtractor, initialPage)
+        initialPage.items.forEach { item ->
+            emit(Result.success(item.toMediaListItem()))
         }
     }.flowOn(Dispatchers.IO)
 
@@ -206,48 +187,42 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
                 return@flow
             }
 
-            currentExtractor = playListExtractor
-            currentPage = playListExtractor.initialPage
-
-            playListExtractor.initialPage.items.chunked(CHUNK_SIZE).forEach { batch ->
-                coroutineScope {
-                    val deferredResults = batch.map { item ->
-                        async { loadMediaUri(item.url) }
-                    }
-                    deferredResults.awaitAll().forEach { result ->
-                        emit(result)
-                    }
-                }
+            val initialPage = playListExtractor.initialPage
+            pagingState = PagingState(playListExtractor, initialPage)
+            initialPage.items.forEach { item ->
+                emit(Result.success(item.toMediaListItem()))
             }
         }.flowOn(Dispatchers.IO)
 
     override fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
         flow {
-            val extractor = currentExtractor ?: return@flow
-            val page = currentPage ?: return@flow
+            val current = pagingState ?: return@flow
+            if (!current.page.hasNextPage()) return@flow
 
-            if (!page.hasNextPage()) return@flow
-
-            val outcome = runCatchingCancellable { extractor.getPage(page.nextPage) }
+            val outcome = runCatchingCancellable { current.extractor.getPage(current.page.nextPage) }
             val nextPage = outcome.getOrElse {
                 Log.e(TAG, "loadMorePlaylistItems error: $it")
                 emit(Result.failure(it))
                 return@flow
             }
 
-            currentPage = nextPage
-
-            nextPage.items.chunked(CHUNK_SIZE).forEach { batch ->
-                coroutineScope {
-                    val deferredResults = batch.map { item ->
-                        async { loadMediaUri(item.url) }
-                    }
-                    deferredResults.awaitAll().forEach { result ->
-                        emit(result)
-                    }
+            pagingState = current.copy(page = nextPage)
+            nextPage.items.forEach { item ->
+                if (item is StreamInfoItem) {
+                    emit(Result.success(item.toMediaListItem()))
                 }
             }
         }.flowOn(Dispatchers.IO)
+
+    private fun StreamInfoItem.toMediaListItem(): MediaListItem = MediaListItem(
+        id = extractVideoId(url),
+        title = name,
+        artist = uploaderName,
+        infoType = infoType,
+        thumbnailUri = selectBestThumbnail(thumbnails),
+        mediaUri = url, // watch page URL; resolved lazily at playback time
+        duration = duration.coerceAtLeast(0L) * MILLIS_PER_SECOND,
+    )
 
     override suspend fun getSearchSuggestions(query: String): Result<List<String>> =
         withContext(Dispatchers.IO) {

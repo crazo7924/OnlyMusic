@@ -17,7 +17,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ConnectionResult.AcceptedResultBuilder
 import androidx.media3.session.MediaSessionService
@@ -100,6 +103,7 @@ class PlayerService : MediaSessionService() {
     lateinit var recentsRepository: RecentsRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val streamUrlCache = StreamUrlCache()
     private lateinit var mediaSession: MediaSession
     private lateinit var mediaSessionCallback: PlayerMediaSessionCallback
     private lateinit var customCommandHandler: PlayerCustomCommandHandler
@@ -205,6 +209,7 @@ class PlayerService : MediaSessionService() {
         }
     }
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
 
@@ -213,14 +218,25 @@ class PlayerService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        val resolvingDataSourceFactory = ResolvingDataSource.Factory(
+            DefaultHttpDataSource.Factory(),
+            YouTubeStreamUrlResolver(mediaRepository, streamUrlCache),
+        )
+
         exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingDataSourceFactory))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
 
         exoPlayer.addListener(playerListener)
 
-        customCommandHandler = PlayerCustomCommandHandler(exoPlayer, mediaRepository, serviceScope)
+        customCommandHandler = PlayerCustomCommandHandler(
+            exoPlayer,
+            mediaRepository,
+            streamUrlCache,
+            serviceScope,
+        )
         mediaSessionCallback = PlayerMediaSessionCallback()
 
         val activityIntent = Intent(this, MainActivity::class.java)
@@ -341,6 +357,7 @@ class PlayerService : MediaSessionService() {
 private class PlayerCustomCommandHandler(
     private val exoPlayer: ExoPlayer,
     private val mediaRepository: MediaRepository,
+    private val streamUrlCache: StreamUrlCache,
     private val serviceScope: CoroutineScope,
 ) {
     private val isFetchingMore = AtomicBoolean(false)
@@ -438,6 +455,7 @@ private class PlayerCustomCommandHandler(
         serviceScope.launch {
             val result = mediaRepository.loadMediaUri(uri)
             result.onSuccess { item ->
+                item.mediaUri?.let { streamUrlCache.put(uri, it) }
                 withContext(Dispatchers.Main) {
                     exoPlayer.setMediaItem(item.toMediaItem())
                     exoPlayer.playWhenReady = playWhenReady
@@ -490,6 +508,7 @@ private class PlayerCustomCommandHandler(
                 -> {
                     val result = mediaRepository.loadMediaUri(uri)
                     result.onSuccess { item ->
+                        item.mediaUri?.let { streamUrlCache.put(uri, it) }
                         withContext(Dispatchers.Main) {
                             val index = if (command == PlayerService.COMMAND_ENQUEUE_NEXT_URI) {
                                 (exoPlayer.currentMediaItemIndex + 1).coerceIn(0, exoPlayer.mediaItemCount)
