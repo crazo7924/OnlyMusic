@@ -25,6 +25,7 @@
             <option value="$PROJECT_DIR$/buildSrc" />
             <option value="$PROJECT_DIR$/core" />
             <option value="$PROJECT_DIR$/data" />
+            <option value="$PROJECT_DIR$/extractor" />
             <option value="$PROJECT_DIR$/features" />
             <option value="$PROJECT_DIR$/features/player" />
             <option value="$PROJECT_DIR$/features/search" />
