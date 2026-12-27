@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.net.toUri
 import dev.crazo7924.onlymusic.core.DownloaderImpl
 import dev.crazo7924.onlymusic.core.MediaListItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.InfoItem.InfoType
 import org.schabi.newpipe.extractor.ListExtractor
@@ -34,6 +36,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val CHUNK_SIZE = 5
+private const val MILLIS_PER_SECOND = 1000L
 
 @Singleton
 class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepository {
@@ -59,73 +62,81 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
             )
 
             Log.d(TAG, "search: About to call fetchPage()")
-            val fetchPageResult = runCatching {
+            val fetchPageResult = runCatchingCancellable {
                 extractor.fetchPage()
             }
 
             fetchPageResult.onFailure {
                 Log.e(TAG, "search fetch error: $it")
+                emit(Result.failure(it))
+                return@flow
             }
 
-            val result = runCatching {
-                val items = extractor.initialPage.items
-                Log.d(TAG, "search results count: ${items.size}")
-                if (items.isEmpty()) Log.e(TAG, "No results")
-                return@runCatching items.map { item ->
-                    if (item !is StreamInfoItem) {
-                        emit(Result.failure(Throwable("Got an unexpected InfoItem type in search results")))
-                    } else {
-                        emit(
-                            Result.success(
-                                MediaListItem(
-                                    id = item.url.substringAfter("?v="),
-                                    title = item.name,
-                                    artist = item.uploaderName.substringBefore(" - "),
-                                    infoType = item.infoType,
-                                    thumbnailUri = item.thumbnails.maxBy { image -> image.height }.url,
-                                    mediaUri = item.url, // not actual media uri so that search results show up quickly
-                                    duration = item.duration
-                                )
+            val itemsResult = runCatchingCancellable {
+                extractor.initialPage.items
+            }
+
+            val items = itemsResult.getOrElse {
+                Log.e(TAG, "search failure: $it")
+                emit(Result.failure(it))
+                return@flow
+            }
+
+            Log.d(TAG, "search results count: ${items.size}")
+            if (items.isEmpty()) Log.w(TAG, "No results")
+            items.forEach { item ->
+                if (item !is StreamInfoItem) {
+                    emit(Result.failure(IllegalStateException("Got an unexpected InfoItem type in search results")))
+                } else {
+                    emit(
+                        Result.success(
+                            MediaListItem(
+                                id = extractVideoId(item.url),
+                                title = item.name,
+                                artist = item.uploaderName,
+                                infoType = item.infoType,
+                                thumbnailUri = selectBestThumbnail(item.thumbnails),
+                                mediaUri = item.url, // not actual media uri so that search results show up quickly
+                                duration = item.duration.coerceAtLeast(0L) * MILLIS_PER_SECOND
                             )
                         )
-                    }
+                    )
                 }
-            }
-
-            result.getOrElse {
-                Log.e(TAG, "search failure: $it")
             }
         }.flowOn(Dispatchers.IO)
 
     override suspend fun loadMediaUri(uri: String?): Result<MediaListItem> =
         withContext(Dispatchers.IO) {
-            val youtubeService = ServiceList.YouTube
-            val extractor = youtubeService.getStreamExtractor(uri)
-
-            val result = runCatching {
-                extractor.fetchPage()
+            if (uri.isNullOrBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Media URI is null or blank"))
             }
 
-            return@withContext result.fold(
-                onSuccess = {
+            val extractor = runCatchingCancellable {
+                ServiceList.YouTube.getStreamExtractor(uri).also { it.fetchPage() }
+            }
+
+            return@withContext extractor.fold(
+                onSuccess = { loaded ->
                     Log.d(
                         TAG,
-                        "loadMediaUri: Successfully extracted ${extractor.url}. Now parsing..."
+                        "loadMediaUri: Successfully extracted ${loaded.url}. Now parsing..."
                     )
                     val mediaUri = (
-                        extractor.audioStreams.maxByOrNull { it.bitrate }
-                            ?: extractor.videoStreams.maxByOrNull { it.bitrate }
+                        loaded.audioStreams.maxByOrNull { it.bitrate }
+                            ?: loaded.videoStreams.maxByOrNull { it.bitrate }
                         )?.content
-                    if (mediaUri == null) return@fold Result.failure(Exception("No playable streams found"))
+                    if (mediaUri == null) {
+                        return@fold Result.failure(Exception("No playable streams found"))
+                    }
                     Result.success(
                         MediaListItem(
-                            id = extractor.url.substringAfter("?v="),
-                            title = extractor.name,
-                            artist = extractor.uploaderName.substringBefore(" - "),
+                            id = extractVideoId(loaded.url),
+                            title = loaded.name,
+                            artist = loaded.uploaderName.substringBefore(" - "),
                             infoType = InfoType.STREAM,
-                            thumbnailUri = extractor.thumbnails.maxBy { image -> image.height }.url,
+                            thumbnailUri = selectBestThumbnail(loaded.thumbnails),
                             mediaUri = mediaUri,
-                            duration = extractor.length * 1000L
+                            duration = loaded.length.coerceAtLeast(0L) * MILLIS_PER_SECOND
                         )
                     )
                 },
@@ -137,26 +148,30 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
 
     override suspend fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> = flow {
         val youtubeService = ServiceList.YouTube
-        val initOutcome = runCatching { youtubeService.getPlaylistExtractor(uri) }
+        val initOutcome = runCatchingCancellable { youtubeService.getPlaylistExtractor(uri) }
         val playListExtractor = initOutcome.getOrElse {
             emit(Result.failure(it))
             return@flow
         }
 
-        val outcome = runCatching { playListExtractor.fetchPage() }
+        val outcome = runCatchingCancellable { playListExtractor.fetchPage() }
 
-        outcome.onSuccess {
-            currentExtractor = playListExtractor
-            currentPage = playListExtractor.initialPage
+        outcome.onFailure {
+            Log.e(TAG, "loadPlaylistUri fetch error: $it")
+            emit(Result.failure(it))
+            return@flow
+        }
 
-            playListExtractor?.initialPage?.items?.chunked(CHUNK_SIZE)?.forEach { batch ->
-                coroutineScope {
-                    val deferredResults = batch.map { item ->
-                        async { loadMediaUri(item.url) }
-                    }
-                    deferredResults.awaitAll().forEach { result ->
-                        emit(result)
-                    }
+        currentExtractor = playListExtractor
+        currentPage = playListExtractor.initialPage
+
+        playListExtractor.initialPage.items.chunked(CHUNK_SIZE).forEach { batch ->
+            coroutineScope {
+                val deferredResults = batch.map { item ->
+                    async { loadMediaUri(item.url) }
+                }
+                deferredResults.awaitAll().forEach { result ->
+                    emit(result)
                 }
             }
         }
@@ -164,13 +179,13 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
 
     override suspend fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
         flow {
-            if (uri == null) return@flow
+            if (uri.isNullOrBlank()) return@flow
 
-            val id = uri.toUri().getQueryParameter("v") ?: ""
+            val id = extractVideoId(uri)
             if (id.isEmpty()) return@flow
 
             val youtubeService = ServiceList.YouTube
-            val initOutcome = runCatching {
+            val initOutcome = runCatchingCancellable {
                 YoutubeMixPlaylistExtractor(
                     youtubeService,
                     YoutubePlaylistLinkHandlerFactory.getInstance().fromUrl(
@@ -179,13 +194,15 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
                 )
             }
             val playListExtractor = initOutcome.getOrElse {
-                it.printStackTrace()
+                Log.e(TAG, "loadAutoPlaylistUri init error: $it")
+                emit(Result.failure(it))
                 return@flow
             }
 
-            val outcome = runCatching { playListExtractor.fetchPage() }
+            val outcome = runCatchingCancellable { playListExtractor.fetchPage() }
             outcome.onFailure {
-                it.printStackTrace()
+                Log.e(TAG, "loadAutoPlaylistUri fetch error: $it")
+                emit(Result.failure(it))
                 return@flow
             }
 
@@ -211,9 +228,10 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
 
             if (!page.hasNextPage()) return@flow
 
-            val outcome = runCatching { extractor.getPage(page.nextPage) }
+            val outcome = runCatchingCancellable { extractor.getPage(page.nextPage) }
             val nextPage = outcome.getOrElse {
-                it.printStackTrace()
+                Log.e(TAG, "loadMorePlaylistItems error: $it")
+                emit(Result.failure(it))
                 return@flow
             }
 
@@ -233,10 +251,33 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
 
     override suspend fun getSearchSuggestions(query: String): Result<List<String>> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingCancellable {
                 val extractor = YoutubeSuggestionExtractor(ServiceList.YouTube)
                 extractor.suggestionList(query)
             }
+        }
+
+    private fun extractVideoId(url: String): String {
+        val parsed = runCatching { url.toUri() }.getOrNull()
+        val fromParam = parsed?.getQueryParameter("v")
+        if (!fromParam.isNullOrBlank()) return fromParam
+        val host = parsed?.host.orEmpty()
+        if (host.contains("youtu.be")) {
+            return parsed?.lastPathSegment.orEmpty()
+        }
+        return url.substringAfter("?v=", "").substringBefore("&").ifBlank { url }
+    }
+
+    private fun selectBestThumbnail(thumbnails: List<Image>): String? =
+        thumbnails.maxByOrNull { image -> image.height }?.url
+
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
 
     companion object {
