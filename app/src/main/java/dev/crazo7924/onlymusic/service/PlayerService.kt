@@ -84,6 +84,8 @@ class PlayerService : MediaSessionService() {
         const val EXTRA_INITIAL_STREAM_URI = "EXTRA_INITIAL_STREAM_URI"
         const val EXTRA_INITIAL_PLAYLIST_URI = "EXTRA_INITIAL_PLAYLIST_URI"
         const val EXTRA_INITIAL_AUTO_PLAY = "EXTRA_INITIAL_AUTO_PLAY" // Boolean
+
+        private const val SAVE_QUEUE_DEBOUNCE_MS = 1000L
     }
 
     private lateinit var exoPlayer: ExoPlayer
@@ -103,6 +105,7 @@ class PlayerService : MediaSessionService() {
     private lateinit var customCommandHandler: PlayerCustomCommandHandler
 
     private var recentJob: Job? = null
+    private var saveQueueJob: Job? = null
     private var currentMediaItemForRecent: MediaItem? = null
 
     private val playerListener = object : Player.Listener {
@@ -141,18 +144,25 @@ class PlayerService : MediaSessionService() {
         }
     }
 
-    private fun saveCurrentQueueState() {
-        if (!::exoPlayer.isInitialized) return
+    private fun captureQueueSnapshot(): Triple<List<MediaListItem>, Int, Long>? {
+        if (!::exoPlayer.isInitialized) return null
         val count = exoPlayer.mediaItemCount
-        val items = mutableListOf<MediaListItem>()
+        val items = ArrayList<MediaListItem>(count)
         for (i in 0 until count) {
             items.add(exoPlayer.getMediaItemAt(i).toMediaListItem())
         }
         val activeIndex = exoPlayer.currentMediaItemIndex.coerceAtLeast(0)
         val positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+        return Triple(items, activeIndex, positionMs)
+    }
 
-        serviceScope.launch {
-            queueRepository.saveQueue(items, activeIndex, positionMs)
+    private fun saveCurrentQueueState() {
+        if (!::exoPlayer.isInitialized) return
+        saveQueueJob?.cancel()
+        saveQueueJob = serviceScope.launch {
+            delay(SAVE_QUEUE_DEBOUNCE_MS.milliseconds)
+            val snapshot = captureQueueSnapshot() ?: return@launch
+            queueRepository.saveQueue(snapshot.first, snapshot.second, snapshot.third)
         }
     }
 
@@ -219,10 +229,12 @@ class PlayerService : MediaSessionService() {
             getPendingIntent(0, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
 
-        mediaSession = MediaSession.Builder(this, exoPlayer)
-            .setSessionActivity(pendingIntent!!)
+        val mediaSessionBuilder = MediaSession.Builder(this, exoPlayer)
             .setCallback(mediaSessionCallback)
-            .build()
+        if (pendingIntent != null) {
+            mediaSessionBuilder.setSessionActivity(pendingIntent)
+        }
+        mediaSession = mediaSessionBuilder.build()
 
         restoreQueueState()
     }
@@ -261,7 +273,17 @@ class PlayerService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        saveCurrentQueueState()
+        saveQueueJob?.cancel()
+        val finalSnapshot = captureQueueSnapshot()
+        if (finalSnapshot != null) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                queueRepository.saveQueue(
+                    finalSnapshot.first,
+                    finalSnapshot.second,
+                    finalSnapshot.third
+                )
+            }
+        }
         mediaSession.release()
         exoPlayer.removeListener(playerListener)
         exoPlayer.release()
@@ -470,7 +492,7 @@ private class PlayerCustomCommandHandler(
                     result.onSuccess { item ->
                         withContext(Dispatchers.Main) {
                             val index = if (command == PlayerService.COMMAND_ENQUEUE_NEXT_URI) {
-                                exoPlayer.currentMediaItemIndex + 1
+                                (exoPlayer.currentMediaItemIndex + 1).coerceIn(0, exoPlayer.mediaItemCount)
                             } else {
                                 exoPlayer.mediaItemCount
                             }
