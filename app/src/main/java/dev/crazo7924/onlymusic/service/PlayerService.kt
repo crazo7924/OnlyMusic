@@ -31,6 +31,8 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import dev.crazo7924.onlymusic.core.ArtistRef
+import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.toMediaItem
 import dev.crazo7924.onlymusic.core.toMediaListItem
@@ -81,6 +83,32 @@ class PlayerService : MediaSessionService() {
         const val KEY_URI = "KEY_URI"
         const val KEY_PLAYLIST_URI = "KEY_PLAYLIST_URI"
         const val KEY_PLAY_WHEN_READY = "KEY_PLAY_WHEN_READY"
+        const val KEY_MEDIA_ID = "KEY_MEDIA_ID"
+        const val KEY_TITLE = "KEY_TITLE"
+        const val KEY_ARTIST = "KEY_ARTIST"
+        const val KEY_THUMBNAIL_URI = "KEY_THUMBNAIL_URI"
+        const val KEY_DURATION_MS = "KEY_DURATION_MS"
+        const val KEY_ARTIST_IDS = "KEY_ARTIST_IDS"
+        const val KEY_ARTIST_NAMES = "KEY_ARTIST_NAMES"
+
+        fun buildStreamCommandBundle(
+            item: MediaListItem,
+            playWhenReady: Boolean? = null,
+        ): Bundle = Bundle().apply {
+            putString(KEY_URI, item.mediaUri)
+            putString(KEY_MEDIA_ID, item.id)
+            putString(KEY_TITLE, item.title)
+            putString(KEY_ARTIST, item.artist)
+            putString(KEY_THUMBNAIL_URI, item.thumbnailUri)
+            item.duration?.let { putLong(KEY_DURATION_MS, it) }
+            if (item.artists.isNotEmpty()) {
+                putStringArrayList(KEY_ARTIST_IDS, ArrayList(item.artists.map { it.id.orEmpty() }))
+                putStringArrayList(KEY_ARTIST_NAMES, ArrayList(item.artists.map { it.name }))
+            }
+            if (playWhenReady != null) {
+                putBoolean(KEY_PLAY_WHEN_READY, playWhenReady)
+            }
+        }
 
         // Intent Extras for onStartCommand (for initial media loading)
         const val EXTRA_INITIAL_STREAM_URI = "EXTRA_INITIAL_STREAM_URI"
@@ -388,8 +416,12 @@ private class PlayerCustomCommandHandler(
         val key = if (isPlaylist) PlayerService.KEY_PLAYLIST_URI else PlayerService.KEY_URI
         val uri = args.getString(key) ?: return false
 
-        return if (isPlaylist) {
-            processLoadPlaylistUri(uri, autoPlay)
+        if (isPlaylist) {
+            return processLoadPlaylistUri(uri, autoPlay)
+        }
+        val item = args.toMediaListItemOrNull(uri)
+        return if (item != null) {
+            processLoadMediaItem(item, autoPlay)
         } else {
             processLoadStreamUri(uri, autoPlay)
         }
@@ -402,7 +434,39 @@ private class PlayerCustomCommandHandler(
             PlayerService.KEY_URI
         }
         val uri = args.getString(key) ?: return false
+        if (
+            customCommand == PlayerService.COMMAND_ENQUEUE_URI ||
+            customCommand == PlayerService.COMMAND_ENQUEUE_NEXT_URI
+        ) {
+            val item = args.toMediaListItemOrNull(uri)
+            if (item != null) {
+                return processEnqueueMediaItem(customCommand, item)
+            }
+        }
         return processEnqueue(customCommand, uri)
+    }
+
+    private fun processLoadMediaItem(item: MediaListItem, playWhenReady: Boolean): Boolean {
+        currentPageState.set(null)
+        serviceScope.launch(Dispatchers.Main) {
+            exoPlayer.setMediaItem(item.toMediaItem())
+            exoPlayer.playWhenReady = playWhenReady
+            exoPlayer.prepare()
+            Log.d(PlayerService.TAG, "Stream metadata loaded directly. Play when ready: $playWhenReady")
+        }
+        return true
+    }
+
+    private fun processEnqueueMediaItem(command: SessionCommand, item: MediaListItem): Boolean {
+        serviceScope.launch(Dispatchers.Main) {
+            val index = if (command == PlayerService.COMMAND_ENQUEUE_NEXT_URI) {
+                (exoPlayer.currentMediaItemIndex + 1).coerceIn(0, exoPlayer.mediaItemCount)
+            } else {
+                exoPlayer.mediaItemCount
+            }
+            exoPlayer.addMediaItem(index, item.toMediaItem())
+        }
+        return true
     }
 
     fun processLoadMoreQueue(): Boolean {
@@ -558,4 +622,33 @@ private class PlayerCustomCommandHandler(
         }
         return true
     }
+}
+
+private fun Bundle.toMediaListItemOrNull(uri: String): MediaListItem? {
+    val mediaId = getString(PlayerService.KEY_MEDIA_ID)?.takeIf { it.isNotBlank() } ?: return null
+    val ids = getStringArrayList(PlayerService.KEY_ARTIST_IDS).orEmpty()
+    val names = getStringArrayList(PlayerService.KEY_ARTIST_NAMES).orEmpty()
+    val artists = names.mapIndexedNotNull { index, name ->
+        name.takeIf { it.isNotBlank() }?.let {
+            ArtistRef(
+                id = ids.getOrNull(index)?.takeIf { id -> id.isNotBlank() },
+                name = it,
+            )
+        }
+    }
+    val duration = if (containsKey(PlayerService.KEY_DURATION_MS)) {
+        getLong(PlayerService.KEY_DURATION_MS)
+    } else {
+        0L
+    }
+    return MediaListItem(
+        id = mediaId,
+        title = getString(PlayerService.KEY_TITLE),
+        artist = getString(PlayerService.KEY_ARTIST),
+        infoType = MediaInfoType.STREAM,
+        thumbnailUri = getString(PlayerService.KEY_THUMBNAIL_URI),
+        mediaUri = uri,
+        duration = duration,
+        artists = artists,
+    )
 }
