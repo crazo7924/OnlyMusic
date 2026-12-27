@@ -11,6 +11,8 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.PlaylistPage
+import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
 import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import dev.crazo7924.onlymusic.data.di.RepositoryModule
 import dev.crazo7924.onlymusic.data.repository.MusicRepository
@@ -28,6 +30,12 @@ class FakeMusicRepository : MusicRepository {
     var loadMediaUriLambda: suspend (String?) -> Result<MediaListItem> =
         { Result.failure(Exception("Not stubbed")) }
     var mediaFlowLambda: (String?) -> Flow<Result<MediaListItem>> = { flowOf() }
+    var loadPlaylistLambda: suspend (String?) -> Result<PlaylistPage> =
+        { Result.success(PlaylistPage(emptyList())) }
+    var loadAutoPlaylistLambda: suspend (String?) -> Result<PlaylistPage> =
+        { Result.success(PlaylistPage(emptyList())) }
+    var loadMorePlaylistItemsLambda: suspend (PlaylistPageState) -> Result<PlaylistPage> =
+        { Result.success(PlaylistPage(emptyList())) }
     var saveQueueLambda: suspend (List<MediaListItem>, Int, Long) -> Unit = { _, _, _ -> }
     var getSavedQueueLambda: suspend () -> SavedQueueState? = { null }
     var getRecentSongsLambda: () -> Flow<List<MediaListItem>> = { flowOf(emptyList()) }
@@ -40,6 +48,9 @@ class FakeMusicRepository : MusicRepository {
     fun resetDefaults() {
         loadMediaUriLambda = { Result.failure(Exception("Not stubbed")) }
         mediaFlowLambda = { flowOf() }
+        loadPlaylistLambda = { Result.success(PlaylistPage(emptyList())) }
+        loadAutoPlaylistLambda = { Result.success(PlaylistPage(emptyList())) }
+        loadMorePlaylistItemsLambda = { Result.success(PlaylistPage(emptyList())) }
         saveQueueLambda = { _, _, _ -> }
         getSavedQueueLambda = { null }
         getRecentSongsLambda = { flowOf(emptyList()) }
@@ -52,14 +63,15 @@ class FakeMusicRepository : MusicRepository {
     override suspend fun loadMediaUri(uri: String?): Result<MediaListItem> =
         loadMediaUriLambda(uri)
 
-    override fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
-        mediaFlowLambda(uri)
+    override suspend fun loadPlaylistUri(uri: String?): Result<PlaylistPage> =
+        loadPlaylistLambda(uri)
 
-    override fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
-        mediaFlowLambda(uri)
+    override suspend fun loadAutoPlaylistUri(uri: String?): Result<PlaylistPage> =
+        loadAutoPlaylistLambda(uri)
 
-    override fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
-        mediaFlowLambda(null)
+    override suspend fun loadMorePlaylistItems(
+        currentPageState: PlaylistPageState,
+    ): Result<PlaylistPage> = loadMorePlaylistItemsLambda(currentPageState)
 
     override suspend fun saveQueue(items: List<MediaListItem>, activeIndex: Int, positionMs: Long) =
         saveQueueLambda(items, activeIndex, positionMs)

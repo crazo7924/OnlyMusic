@@ -35,6 +35,7 @@ import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.toMediaItem
 import dev.crazo7924.onlymusic.core.toMediaListItem
 import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
 import dev.crazo7924.onlymusic.data.repository.QueueRepository
 import dev.crazo7924.onlymusic.data.repository.RecentsRepository
 import dev.crazo7924.onlymusic.ui.main.MainActivity
@@ -47,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -357,6 +359,7 @@ private class PlayerCustomCommandHandler(
     private val serviceScope: CoroutineScope,
 ) {
     private val isFetchingMore = AtomicBoolean(false)
+    private val currentPageState = AtomicReference<PlaylistPageState?>(null)
 
     fun handleCustomCommand(
         customCommand: SessionCommand,
@@ -403,6 +406,13 @@ private class PlayerCustomCommandHandler(
     }
 
     fun processLoadMoreQueue(): Boolean {
+        val state = currentPageState.get() ?: run {
+            Log.d(
+                PlayerService.TAG,
+                "Load more queue requested, but no next page state is available."
+            )
+            return false
+        }
         if (!isFetchingMore.compareAndSet(false, true)) {
             Log.d(
                 PlayerService.TAG,
@@ -413,26 +423,31 @@ private class PlayerCustomCommandHandler(
         serviceScope.launch {
             try {
                 Log.d(PlayerService.TAG, "Fetching more items for queue...")
-                val resultFlow = mediaRepository.loadMorePlaylistItems()
-                val mediaItemsToAdd = mutableListOf<MediaItem>()
-                resultFlow.collect { result ->
-                    result.onSuccess { item ->
-                        mediaItemsToAdd.add(item.toMediaItem())
-                    }.onFailure { error ->
+                mediaRepository.loadMorePlaylistItems(state)
+                    .onSuccess { page ->
+                        if (!currentPageState.compareAndSet(state, page.nextPageState)) {
+                            Log.d(
+                                PlayerService.TAG,
+                                "Queue changed while fetching more items; discarding stale page."
+                            )
+                            return@onSuccess
+                        }
+                        if (page.items.isNotEmpty()) {
+                            val mediaItemsToAdd = page.items.map { it.toMediaItem() }
+                            withContext(Dispatchers.Main) {
+                                exoPlayer.addMediaItems(mediaItemsToAdd)
+                            }
+                            Log.d(
+                                PlayerService.TAG,
+                                "Added ${mediaItemsToAdd.size} more items to queue."
+                            )
+                        } else {
+                            Log.d(PlayerService.TAG, "No more items to fetch.")
+                        }
+                    }
+                    .onFailure { error ->
                         Log.e(PlayerService.TAG, "Error fetching more items: $error")
                     }
-                }
-                if (mediaItemsToAdd.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        exoPlayer.addMediaItems(mediaItemsToAdd)
-                    }
-                    Log.d(
-                        PlayerService.TAG,
-                        "Added ${mediaItemsToAdd.size} more items to queue."
-                    )
-                } else {
-                    Log.d(PlayerService.TAG, "No more items to fetch.")
-                }
             } finally {
                 isFetchingMore.set(false)
             }
@@ -444,6 +459,7 @@ private class PlayerCustomCommandHandler(
         serviceScope.launch {
             val result = mediaRepository.loadMediaUri(uri)
             result.onSuccess { item ->
+                currentPageState.set(null)
                 item.mediaUri?.let { streamUrlCache.put(uri, it) }
                 withContext(Dispatchers.Main) {
                     exoPlayer.setMediaItem(item.toMediaItem())
@@ -460,31 +476,31 @@ private class PlayerCustomCommandHandler(
 
     fun processLoadPlaylistUri(playlistUri: String, playWhenReady: Boolean): Boolean {
         serviceScope.launch {
-            val playlistUriResult = mediaRepository.loadPlaylistUri(playlistUri)
-            val mediaItems = mutableListOf<MediaItem>()
-            playlistUriResult.collect { result ->
-                result.onSuccess { mediaItems.add(it.toMediaItem()) }
-                    .onFailure { error ->
-                        Log.e(
+            mediaRepository.loadPlaylistUri(playlistUri)
+                .onSuccess { page ->
+                    if (page.items.isNotEmpty()) {
+                        currentPageState.set(page.nextPageState)
+                        val mediaItems = page.items.map { it.toMediaItem() }
+                        withContext(Dispatchers.Main) {
+                            exoPlayer.clearMediaItems()
+                            exoPlayer.setMediaItems(mediaItems)
+                            exoPlayer.playWhenReady = playWhenReady
+                            exoPlayer.prepare()
+                            Log.d(PlayerService.TAG, "Playlist URI loaded. Play when ready: $playWhenReady")
+                        }
+                    } else {
+                        Log.w(
                             PlayerService.TAG,
-                            "Error loading item from playlist $playlistUri: $error"
+                            "No media items successfully loaded from playlist URI $playlistUri"
                         )
                     }
-            }
-            if (mediaItems.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    exoPlayer.clearMediaItems()
-                    exoPlayer.setMediaItems(mediaItems)
-                    exoPlayer.playWhenReady = playWhenReady
-                    exoPlayer.prepare()
-                    Log.d(PlayerService.TAG, "Playlist URI loaded. Play when ready: $playWhenReady")
                 }
-            } else {
-                Log.w(
-                    PlayerService.TAG,
-                    "No media items successfully loaded from playlist URI $playlistUri"
-                )
-            }
+                .onFailure { error ->
+                    Log.e(
+                        PlayerService.TAG,
+                        "Error loading playlist $playlistUri: $error"
+                    )
+                }
         }
         return true
     }
@@ -512,23 +528,31 @@ private class PlayerCustomCommandHandler(
                 }
 
                 PlayerService.COMMAND_ENQUEUE_PLAYLIST_URI -> {
-                    val mediaItems = mutableListOf<MediaItem>()
-                    mediaRepository.loadPlaylistUri(uri).collect { result ->
-                        result.onSuccess { mediaItems.add(it.toMediaItem()) }
-                    }
-                    if (mediaItems.isNotEmpty()) {
-                        withContext(Dispatchers.Main) { exoPlayer.addMediaItems(mediaItems) }
-                    }
+                    mediaRepository.loadPlaylistUri(uri)
+                        .onSuccess { page ->
+                            if (page.items.isNotEmpty()) {
+                                val mediaItems = page.items.map { it.toMediaItem() }
+                                withContext(Dispatchers.Main) { exoPlayer.addMediaItems(mediaItems) }
+                            }
+                        }
+                        .onFailure { error ->
+                            Log.e(PlayerService.TAG, "Error enqueueing playlist URI $uri: $error")
+                        }
                 }
 
                 PlayerService.COMMAND_ENQUEUE_RADIO -> {
-                    mediaRepository.loadAutoPlaylistUri(uri).collect { result ->
-                        result.onSuccess { item ->
-                            withContext(Dispatchers.Main) {
-                                exoPlayer.addMediaItem(item.toMediaItem())
+                    mediaRepository.loadAutoPlaylistUri(uri)
+                        .onSuccess { page ->
+                            // Radio replaces the active pagination source so load-more continues the mix.
+                            currentPageState.set(page.nextPageState)
+                            if (page.items.isNotEmpty()) {
+                                val mediaItems = page.items.map { it.toMediaItem() }
+                                withContext(Dispatchers.Main) { exoPlayer.addMediaItems(mediaItems) }
                             }
                         }
-                    }
+                        .onFailure { error ->
+                            Log.e(PlayerService.TAG, "Error loading radio URI $uri: $error")
+                        }
                 }
             }
         }

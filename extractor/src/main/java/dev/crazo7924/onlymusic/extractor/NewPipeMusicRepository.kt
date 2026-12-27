@@ -10,6 +10,8 @@ import androidx.core.net.toUri
 import dev.crazo7924.onlymusic.core.MediaInfoType
 import dev.crazo7924.onlymusic.core.MediaListItem
 import dev.crazo7924.onlymusic.core.repository.MediaRepository
+import dev.crazo7924.onlymusic.core.repository.PlaylistPage
+import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
 import dev.crazo7924.onlymusic.core.repository.SearchRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,10 +44,7 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
     private data class PagingState(
         val extractor: ListExtractor<out InfoItem>,
         val page: ListExtractor.InfoItemsPage<out InfoItem>,
-    )
-
-    @Volatile
-    private var pagingState: PagingState? = null
+    ) : PlaylistPageState
 
     init {
         NewPipe.init(DownloaderImpl)
@@ -137,84 +136,105 @@ class NewPipeMusicRepository @Inject constructor() : MediaRepository, SearchRepo
             )
         }
 
-    override fun loadPlaylistUri(uri: String?): Flow<Result<MediaListItem>> = flow {
-        val youtubeService = ServiceList.YouTube
-        val initOutcome = runCatchingCancellable { youtubeService.getPlaylistExtractor(uri) }
-        val playListExtractor = initOutcome.getOrElse {
-            emit(Result.failure(it))
-            return@flow
+    override suspend fun loadPlaylistUri(uri: String?): Result<PlaylistPage> =
+        withContext(Dispatchers.IO) {
+            val youtubeService = ServiceList.YouTube
+            val playListExtractor = runCatchingCancellable {
+                youtubeService.getPlaylistExtractor(uri)
+            }.getOrElse {
+                return@withContext Result.failure(it)
+            }
+
+            val initialPage = runCatchingCancellable {
+                playListExtractor.fetchPage()
+                playListExtractor.initialPage
+            }.getOrElse {
+                Log.e(TAG, "loadPlaylistUri fetch error: $it")
+                return@withContext Result.failure(it)
+            }
+
+            Result.success(
+                PlaylistPage(
+                    items = initialPage.items.map { it.toMediaListItem() },
+                    nextPageState = if (initialPage.hasNextPage()) {
+                        PagingState(playListExtractor, initialPage)
+                    } else {
+                        null
+                    },
+                )
+            )
         }
 
-        val outcome = runCatchingCancellable { playListExtractor.fetchPage() }
-
-        outcome.onFailure {
-            Log.e(TAG, "loadPlaylistUri fetch error: $it")
-            emit(Result.failure(it))
-            return@flow
-        }
-
-        val initialPage = playListExtractor.initialPage
-        pagingState = PagingState(playListExtractor, initialPage)
-        initialPage.items.forEach { item ->
-            emit(Result.success(item.toMediaListItem()))
-        }
-    }.flowOn(Dispatchers.IO)
-
-    override fun loadAutoPlaylistUri(uri: String?): Flow<Result<MediaListItem>> =
-        flow {
-            if (uri.isNullOrBlank()) return@flow
+    override suspend fun loadAutoPlaylistUri(uri: String?): Result<PlaylistPage> =
+        withContext(Dispatchers.IO) {
+            if (uri.isNullOrBlank()) return@withContext Result.success(PlaylistPage(emptyList()))
 
             val id = extractVideoId(uri)
-            if (id.isEmpty()) return@flow
+            if (id.isEmpty()) return@withContext Result.success(PlaylistPage(emptyList()))
 
             val youtubeService = ServiceList.YouTube
-            val initOutcome = runCatchingCancellable {
+            val playListExtractor = runCatchingCancellable {
                 YoutubeMixPlaylistExtractor(
                     youtubeService,
                     YoutubePlaylistLinkHandlerFactory.getInstance().fromUrl(
                         "https://music.youtube.com/watch?v=$id&list=RD$id"
                     )
                 )
-            }
-            val playListExtractor = initOutcome.getOrElse {
+            }.getOrElse {
                 Log.e(TAG, "loadAutoPlaylistUri init error: $it")
-                emit(Result.failure(it))
-                return@flow
+                return@withContext Result.failure(it)
             }
 
-            val outcome = runCatchingCancellable { playListExtractor.fetchPage() }
-            outcome.onFailure {
+            val initialPage = runCatchingCancellable {
+                playListExtractor.fetchPage()
+                playListExtractor.initialPage
+            }.getOrElse {
                 Log.e(TAG, "loadAutoPlaylistUri fetch error: $it")
-                emit(Result.failure(it))
-                return@flow
+                return@withContext Result.failure(it)
             }
 
-            val initialPage = playListExtractor.initialPage
-            pagingState = PagingState(playListExtractor, initialPage)
-            initialPage.items.forEach { item ->
-                emit(Result.success(item.toMediaListItem()))
+            Result.success(
+                PlaylistPage(
+                    items = initialPage.items.map { it.toMediaListItem() },
+                    nextPageState = if (initialPage.hasNextPage()) {
+                        PagingState(playListExtractor, initialPage)
+                    } else {
+                        null
+                    },
+                )
+            )
+        }
+
+    override suspend fun loadMorePlaylistItems(
+        currentPageState: PlaylistPageState,
+    ): Result<PlaylistPage> =
+        withContext(Dispatchers.IO) {
+            val current = currentPageState as? PagingState
+                ?: return@withContext Result.failure(
+                    IllegalArgumentException("Unsupported PlaylistPageState implementation")
+                )
+            if (!current.page.hasNextPage()) {
+                return@withContext Result.success(PlaylistPage(emptyList()))
             }
-        }.flowOn(Dispatchers.IO)
 
-    override fun loadMorePlaylistItems(): Flow<Result<MediaListItem>> =
-        flow {
-            val current = pagingState ?: return@flow
-            if (!current.page.hasNextPage()) return@flow
-
-            val outcome = runCatchingCancellable { current.extractor.getPage(current.page.nextPage) }
-            val nextPage = outcome.getOrElse {
+            val nextPage = runCatchingCancellable {
+                current.extractor.getPage(current.page.nextPage)
+            }.getOrElse {
                 Log.e(TAG, "loadMorePlaylistItems error: $it")
-                emit(Result.failure(it))
-                return@flow
+                return@withContext Result.failure(it)
             }
 
-            pagingState = current.copy(page = nextPage)
-            nextPage.items.forEach { item ->
-                if (item is StreamInfoItem) {
-                    emit(Result.success(item.toMediaListItem()))
-                }
-            }
-        }.flowOn(Dispatchers.IO)
+            Result.success(
+                PlaylistPage(
+                    items = nextPage.items.filterIsInstance<StreamInfoItem>().map { it.toMediaListItem() },
+                    nextPageState = if (nextPage.hasNextPage()) {
+                        current.copy(page = nextPage)
+                    } else {
+                        null
+                    },
+                )
+            )
+        }
 
     private fun StreamInfoItem.toMediaListItem(): MediaListItem = MediaListItem(
         id = extractVideoId(url),

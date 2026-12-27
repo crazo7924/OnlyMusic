@@ -20,12 +20,13 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dev.crazo7924.onlymusic.MediaControllerManager
 import dev.crazo7924.onlymusic.TestRepositoryModule
 import dev.crazo7924.onlymusic.core.MediaListItem
+import dev.crazo7924.onlymusic.core.repository.PlaylistPage
+import dev.crazo7924.onlymusic.core.repository.PlaylistPageState
 import dev.crazo7924.onlymusic.features.player.PlayerViewModel
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -189,8 +190,8 @@ class PlayerServiceTest {
         val item1 = createMediaListItem(mediaUri = "https://example.com/1.mp3")
         val item2 = createMediaListItem(mediaUri = "https://example.com/2.mp3")
 
-        fakeMusicRepository.mediaFlowLambda = {
-            flowOf(Result.success(item1), Result.success(item2))
+        fakeMusicRepository.loadPlaylistLambda = {
+            Result.success(PlaylistPage(items = listOf(item1, item2)))
         }
 
         val controller = awaitController()
@@ -207,29 +208,25 @@ class PlayerServiceTest {
     }
 
     @Test
-    fun testLoadPlaylistUri_PartialFailure_OnlyLoadsSuccessfulItems() = runMainTest {
-        val playlistUri = "https://example.com/playlist_partial"
-        val item1 = createMediaListItem(mediaUri = "https://example.com/p1.mp3")
-        val item2 = createMediaListItem(mediaUri = "https://example.com/p2.mp3")
+    fun testLoadPlaylistUri_Failure_LeavesQueueUnchanged() = runMainTest {
+        val playlistUri = "https://example.com/playlist_failure"
 
-        fakeMusicRepository.mediaFlowLambda = {
-            flowOf(
-                Result.success(item1),
-                Result.failure(RuntimeException("Item failed")),
-                Result.success(item2),
-            )
+        fakeMusicRepository.loadPlaylistLambda = {
+            Result.failure(RuntimeException("Playlist fetch failed"))
         }
 
         val controller = awaitController()
+        val initialCount = controller.mediaItemCount
         val args = Bundle().apply {
             putString(PlayerService.KEY_PLAYLIST_URI, playlistUri)
         }
 
-        controller.sendCustomCommand(PlayerService.COMMAND_LOAD_PLAYLIST_URI, args)
+        val result = controller.sendCustomCommand(PlayerService.COMMAND_LOAD_PLAYLIST_URI, args)
+            .get(5, TimeUnit.SECONDS)
+        delay(200.milliseconds)
 
-        val updated = controller.awaitTimelineChange(2)
-        assertTrue("Queue size should be 2, ignoring failed items", updated)
-        assertEquals(2, controller.mediaItemCount)
+        assertNotNull(result)
+        assertEquals(initialCount, controller.mediaItemCount)
     }
 
     @Test
@@ -341,8 +338,8 @@ class PlayerServiceTest {
         val item1 = createMediaListItem(mediaUri = "https://example.com/ep1.mp3")
         val item2 = createMediaListItem(mediaUri = "https://example.com/ep2.mp3")
 
-        fakeMusicRepository.mediaFlowLambda = {
-            flowOf(Result.success(item1), Result.success(item2))
+        fakeMusicRepository.loadPlaylistLambda = {
+            Result.success(PlaylistPage(items = listOf(item1, item2)))
         }
 
         val controller = awaitController()
@@ -381,8 +378,8 @@ class PlayerServiceTest {
         val item1 = createMediaListItem(mediaUri = "https://example.com/r1.mp3")
         val item2 = createMediaListItem(mediaUri = "https://example.com/r2.mp3")
 
-        fakeMusicRepository.mediaFlowLambda = {
-            flowOf(Result.success(item1), Result.success(item2))
+        fakeMusicRepository.loadAutoPlaylistLambda = {
+            Result.success(PlaylistPage(items = listOf(item1, item2)))
         }
 
         val controller = awaitController()
@@ -398,16 +395,31 @@ class PlayerServiceTest {
 
     @Test
     fun testLoadMoreQueue_Success() = runMainTest {
-        val item = createMediaListItem(mediaUri = "https://example.com/lm1.mp3")
-        fakeMusicRepository.mediaFlowLambda = { flowOf(Result.success(item)) }
+        val initialItem = createMediaListItem(mediaUri = "https://example.com/initial.mp3")
+        val nextItem = createMediaListItem(mediaUri = "https://example.com/lm1.mp3")
+        val pageState = object : PlaylistPageState {}
+        var receivedPageState: PlaylistPageState? = null
+
+        fakeMusicRepository.loadPlaylistLambda = {
+            Result.success(PlaylistPage(items = listOf(initialItem), nextPageState = pageState))
+        }
+        fakeMusicRepository.loadMorePlaylistItemsLambda = { state ->
+            receivedPageState = state
+            Result.success(PlaylistPage(items = listOf(nextItem), nextPageState = null))
+        }
 
         val controller = awaitController()
-        val initialCount = controller.mediaItemCount
+        controller.sendCustomCommand(
+            PlayerService.COMMAND_LOAD_PLAYLIST_URI,
+            Bundle().apply { putString(PlayerService.KEY_PLAYLIST_URI, "https://example.com/pl") }
+        )
+        assertTrue("Initial playlist should load", controller.awaitTimelineChange(1))
 
         controller.sendCustomCommand(PlayerService.COMMAND_LOAD_MORE_QUEUE, Bundle.EMPTY)
 
-        val updated = controller.awaitTimelineChange(initialCount + 1)
+        val updated = controller.awaitTimelineChange(2)
         assertTrue("Queue size should increase after load more", updated)
+        assertEquals(pageState, receivedPageState)
     }
 
     @Test
@@ -435,7 +447,9 @@ class PlayerServiceTest {
         val initialPlaylistUri = "https://example.com/initial_playlist"
         val item1 = createMediaListItem(mediaUri = "https://example.com/ip1.mp3")
 
-        fakeMusicRepository.mediaFlowLambda = { flowOf(Result.success(item1)) }
+        fakeMusicRepository.loadPlaylistLambda = {
+            Result.success(PlaylistPage(items = listOf(item1)))
+        }
 
         val intent = Intent(context, PlayerService::class.java).apply {
             putExtra(PlayerService.EXTRA_INITIAL_PLAYLIST_URI, initialPlaylistUri)
