@@ -1,5 +1,9 @@
 # OnlyMusic
 
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/crazo7924/OnlyMusic/total)
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
+
 OnlyMusic is a modern Android music player built with Jetpack Compose. It provides a responsive interface for searching for songs, playing results, and starting a song radio with related tracks.
 
 > **Project status:** OnlyMusic is under active development. Features, playback behavior, and supported services may change over time.
@@ -156,5 +160,3 @@ For third-party attribution and license details for code adapted in `:extractor`
 OnlyMusic is licensed under the GNU Affero General Public License v3.0 or later.
 
 See the [LICENSE](LICENSE) file for the complete license text.
-
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
